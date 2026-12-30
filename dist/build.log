@@ -1,1 +1,219 @@
-build.sh: line 57: HGCORE_COMMIT�: unbound variable
+==> hgcore.js 已校验（GuoDuo 8a07c67f6358736a5198db4f615782935f64857d）
+==> 编译 Entry.m（constructor）
+==> 编译 Swift 源码并链接 framework 可执行文件
+Sources/Views/DanmakuOverlay.swift:82:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 80 |         }
+ 81 |         .allowsHitTesting(false)
+ 82 |         .onChange(of: currentTime) { now in
+    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 83 |             spawn(upTo: now)
+ 84 |         }
+
+Sources/Views/DanmakuOverlay.swift:85:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 83 |             spawn(upTo: now)
+ 84 |         }
+ 85 |         .onChange(of: resetKey) { _ in
+    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 86 |             bullets = []
+ 87 |             nextIndex = 0
+
+Sources/Views/DanmakuOverlay.swift:90:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 88 |             lastTime = 0
+ 89 |         }
+ 90 |         .onChange(of: items.count) { _ in
+    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 91 |             // 本集弹幕拉回来后，从当前进度对齐，不补发已播过的。
+ 92 |             nextIndex = items.firstIndex { $0.time >= currentTime } ?? items.count
+
+Sources/Views/FeedView.swift:194:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+192 |             controllerStarted = false
+193 |         }
+194 |         .onChange(of: isActive) { _ in syncPlayback() }
+    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+195 |         .onChange(of: isNext) { _ in syncPlayback() }
+196 |         .onChange(of: scenePhase) { phase in
+
+Sources/Views/FeedView.swift:195:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+193 |         }
+194 |         .onChange(of: isActive) { _ in syncPlayback() }
+195 |         .onChange(of: isNext) { _ in syncPlayback() }
+    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+196 |         .onChange(of: scenePhase) { phase in
+197 |             if phase == .background, isActive {
+
+Sources/Views/FeedView.swift:196:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+194 |         .onChange(of: isActive) { _ in syncPlayback() }
+195 |         .onChange(of: isNext) { _ in syncPlayback() }
+196 |         .onChange(of: scenePhase) { phase in
+    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+197 |             if phase == .background, isActive {
+198 |                 controller?.pauseForBackground()
+
+Sources/Views/PlayerView.swift:313:71: warning: reference to property 'quality' in closure requires explicit use of 'self' to make capture semantics explicit; this is an error in the Swift 6 language mode
+ 311 |         guard preloadTasks[vid] == nil else { return }
+ 312 |         preloadTasks[vid] = Task(priority: .utility) { [weak self] in
+ 313 |             _ = try? await EpisodePreparer.prepare(vid: vid, quality: quality) { _ in }
+     |                                                                       `- warning: reference to property 'quality' in closure requires explicit use of 'self' to make capture semantics explicit; this is an error in the Swift 6 language mode
+ 314 |             self?.clearPreload(vid: vid)
+ 315 |         }
+
+Sources/Views/PlayerView.swift:346:22: warning: main actor-isolated property 'currentTime' can not be mutated from a Sendable closure
+  17 |     @Published var index: Int
+  18 |     @Published var isPlaying = false
+  19 |     @Published var currentTime: Double = 0
+     |                    `- note: mutation of this property is only permitted within the actor
+  20 |     @Published var duration: Double = 0
+  21 |     @Published var danmaku: [HGDanmakuItem] = []
+     :
+ 344 |             let seconds = CMTimeGetSeconds(time)
+ 345 |             if seconds.isFinite {
+ 346 |                 self.currentTime = seconds
+     |                      `- warning: main actor-isolated property 'currentTime' can not be mutated from a Sendable closure
+ 347 |             }
+ 348 |             if let itemDuration = self.player.currentItem?.duration {
+
+Sources/Views/PlayerView.swift:351:26: warning: main actor-isolated property 'duration' can not be mutated from a Sendable closure
+  18 |     @Published var isPlaying = false
+  19 |     @Published var currentTime: Double = 0
+  20 |     @Published var duration: Double = 0
+     |                    `- note: mutation of this property is only permitted within the actor
+  21 |     @Published var danmaku: [HGDanmakuItem] = []
+  22 |     @Published var danmakuEnabled: Bool {
+     :
+ 349 |                 let total = CMTimeGetSeconds(itemDuration)
+ 350 |                 if total.isFinite, total > 0 {
+ 351 |                     self.duration = total
+     |                          `- warning: main actor-isolated property 'duration' can not be mutated from a Sendable closure
+ 352 |                 }
+ 353 |             }
+
+Sources/Views/PlayerView.swift:354:21: warning: main actor-isolated property 'isPlaying' can not be referenced from a Sendable closure
+  16 |     @Published var phase: Phase = .loading(progress: nil)
+  17 |     @Published var index: Int
+  18 |     @Published var isPlaying = false
+     |                    `- note: property declared here
+  19 |     @Published var currentTime: Double = 0
+  20 |     @Published var duration: Double = 0
+     :
+ 352 |                 }
+ 353 |             }
+ 354 |             if self.isPlaying {
+     |                     `- warning: main actor-isolated property 'isPlaying' can not be referenced from a Sendable closure
+ 355 |                 self.saveProgress(force: false)
+ 356 |             }
+
+Sources/Views/PlayerView.swift:355:22: warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+ 353 |             }
+ 354 |             if self.isPlaying {
+ 355 |                 self.saveProgress(force: false)
+     |                      `- warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+ 356 |             }
+ 357 |         }
+     :
+ 380 |     }
+ 381 | 
+ 382 |     private func saveProgress(force: Bool) {
+     |                  `- note: calls to instance method 'saveProgress(force:)' from outside of its actor context are implicitly asynchronous
+ 383 |         guard let episode, currentTime > 1 else { return }
+ 384 |         let now = Date()
+
+Sources/Views/PlayerView.swift:363:18: warning: main actor-isolated property 'isPlaying' can not be mutated from a Sendable closure
+  16 |     @Published var phase: Phase = .loading(progress: nil)
+  17 |     @Published var index: Int
+  18 |     @Published var isPlaying = false
+     |                    `- note: mutation of this property is only permitted within the actor
+  19 |     @Published var currentTime: Double = 0
+  20 |     @Published var duration: Double = 0
+     :
+ 361 |                   let item = note.object as? AVPlayerItem,
+ 362 |                   item === self.player.currentItem else { return }
+ 363 |             self.isPlaying = false
+     |                  `- warning: main actor-isolated property 'isPlaying' can not be mutated from a Sendable closure
+ 364 |             self.saveProgress(force: true)
+ 365 |             if HongGuoStore.autoNextEnabled, self.hasNext {
+
+Sources/Views/PlayerView.swift:364:18: warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+ 362 |                   item === self.player.currentItem else { return }
+ 363 |             self.isPlaying = false
+ 364 |             self.saveProgress(force: true)
+     |                  `- warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context [#ActorIsolatedCall]
+ 365 |             if HongGuoStore.autoNextEnabled, self.hasNext {
+ 366 |                 self.playNext()
+     :
+ 380 |     }
+ 381 | 
+ 382 |     private func saveProgress(force: Bool) {
+     |                  `- note: calls to instance method 'saveProgress(force:)' from outside of its actor context are implicitly asynchronous
+ 383 |         guard let episode, currentTime > 1 else { return }
+ 384 |         let now = Date()
+
+Sources/Views/PlayerView.swift:365:51: warning: main actor-isolated property 'hasNext' can not be referenced from a Sendable closure
+  73 |     }
+  74 |     var hasPrevious: Bool { previousPlayableIndex != nil }
+  75 |     var hasNext: Bool { nextPlayableIndex != nil }
+     |         `- note: property declared here
+  76 | 
+  77 |     // MARK: - 生命周期
+     :
+ 363 |             self.isPlaying = false
+ 364 |             self.saveProgress(force: true)
+ 365 |             if HongGuoStore.autoNextEnabled, self.hasNext {
+     |                                                   `- warning: main actor-isolated property 'hasNext' can not be referenced from a Sendable closure
+ 366 |                 self.playNext()
+ 367 |             }
+
+Sources/Views/PlayerView.swift:366:22: warning: call to main actor-isolated instance method 'playNext()' in a synchronous nonisolated context [#ActorIsolatedCall]
+ 203 |     }
+ 204 | 
+ 205 |     func playNext() {
+     |          `- note: calls to instance method 'playNext()' from outside of its actor context are implicitly asynchronous
+ 206 |         guard let target = nextPlayableIndex else { return }
+ 207 |         load(index: target, startAt: 0)
+     :
+ 364 |             self.saveProgress(force: true)
+ 365 |             if HongGuoStore.autoNextEnabled, self.hasNext {
+ 366 |                 self.playNext()
+     |                      `- warning: call to main actor-isolated instance method 'playNext()' in a synchronous nonisolated context [#ActorIsolatedCall]
+ 367 |             }
+ 368 |         }
+
+Sources/Views/PlayerView.swift:508:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 506 |             setFullscreen(false)
+ 507 |         }
+ 508 |         .onChange(of: scenePhase) { phase in
+     |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 509 |             if phase == .background {
+ 510 |                 controller.pauseForBackground()
+
+Sources/Views/PlayerView.swift:513:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 511 |             }
+ 512 |         }
+ 513 |         .onChange(of: controller.index) { _ in
+     |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 514 |             // 上滑/下滑/选集/自动下一集统一走这里提示集数。
+ 515 |             showEpisodeToast()
+
+Sources/Views/PlayerView.swift:517:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 515 |             showEpisodeToast()
+ 516 |         }
+ 517 |         .onChange(of: controller.isPlaying) { playing in
+     |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 518 |             if playing {
+ 519 |                 scheduleControlsAutoHide()
+
+Sources/Views/PlayerView.swift:525:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 523 |             }
+ 524 |         }
+ 525 |         .onChange(of: sheet) { open in
+     |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 526 |             if open != nil {
+ 527 |                 hideControlsWork?.cancel()
+
+[#ActorIsolatedCall]: <https://docs.swift.org/compiler/documentation/diagnostics/actor-isolated-call>
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]
+==> 组装 bundle 资源
+==> 完成: build/HongGuoAddOn.framework
+2.7M	build/HongGuoAddOn.framework
+build/HongGuoAddOn.framework/HongGuoAddOn: Mach-O 64-bit dynamically linked shared library arm64
+导入：LiveContainer 设置 → 插件管理 → 右上角 + → 选择 HongGuoAddOn.framework，重启宿主后生效。
