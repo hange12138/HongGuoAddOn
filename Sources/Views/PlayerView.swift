@@ -24,6 +24,11 @@ final class PlayerController: ObservableObject {
     }
 
     private var prepareTask: Task<Void, Never>?
+    private var prepareVID: String?
+    /// 下一集预加载任务，按 vid 登记。任务结束（含被取消后收尾写缓存）
+    /// 前登记不清除：切到该集时先等它收尾再 prepare，保证同一 vid
+    /// 永远只有一个 prepare 在跑，不会抢同一份 .part 缓存文件。
+    private var preloadTasks: [String: Task<Void, Never>] = [:]
     private var danmakuTask: Task<Void, Never>?
     private var timeObserver: Any?
     private var finishObserver: NSObjectProtocol?
@@ -67,6 +72,9 @@ final class PlayerController: ObservableObject {
         stopped = true
         saveProgress(force: true)
         prepareTask?.cancel()
+        // 预加载一并取消；登记保留到任务真正收尾（解密写缓存阶段
+        // 取消不掉），重开同集时 load 会先等它，避免同 vid 并发。
+        for task in preloadTasks.values { task.cancel() }
         danmakuTask?.cancel()
         player.pause()
         isPlaying = false
@@ -97,12 +105,34 @@ final class PlayerController: ObservableObject {
         player.pause()
         isPlaying = false
         player.replaceCurrentItem(with: nil)
-        prepareTask?.cancel()
         danmakuTask?.cancel()
 
         let episode = request.episodes[newIndex]
+        // 同一 vid 上若还有未收尾的任务（上一轮 prepare 被取消但
+        // 正在解密写缓存、或本集正是预加载的那集），先等它结束
+        // 再 prepare：命中缓存秒开，且绝不并发抢同一 vid。
+        var settling: [Task<Void, Never>] = []
+        if prepareVID == episode.vid, let previous = prepareTask {
+            settling.append(previous)
+        }
+        if let preload = preloadTasks[episode.vid] {
+            settling.append(preload)
+        }
+        prepareTask?.cancel()
+        // 预加载只保留「本集（等它收尾）」和「本集的下一集
+        // （重试同集时仍然有用）」，其余取消，省流量省电。
+        var keepVIDs: Set<String> = [episode.vid]
+        if newIndex + 1 < request.episodes.count {
+            keepVIDs.insert(request.episodes[newIndex + 1].vid)
+        }
+        for (vid, task) in preloadTasks where !keepVIDs.contains(vid) {
+            task.cancel()
+        }
+
+        prepareVID = episode.vid
         prepareTask = Task { [weak self] in
-            guard let self else { return }
+            for task in settling { await task.value }
+            guard let self, !Task.isCancelled else { return }
             do {
                 let prepared = try await EpisodePreparer.prepare(vid: episode.vid) { value in
                     Task { @MainActor [weak self] in
@@ -111,7 +141,8 @@ final class PlayerController: ObservableObject {
                     }
                 }
                 guard !Task.isCancelled else { return }
-                self.beginPlayback(prepared: prepared, startAt: startAt)
+                self.beginPlayback(prepared: prepared, startAt: startAt,
+                                   episodeVID: episode.vid)
                 self.loadDanmaku(episode: episode)
             } catch is CancellationError {
             } catch {
@@ -158,7 +189,8 @@ final class PlayerController: ObservableObject {
 
     // MARK: - 内部
 
-    private func beginPlayback(prepared: PreparedEpisode, startAt: Double) {
+    private func beginPlayback(prepared: PreparedEpisode, startAt: Double,
+                               episodeVID: String) {
         let asset: AVURLAsset
         switch prepared {
         case .stream(let url, let headers):
@@ -175,19 +207,40 @@ final class PlayerController: ObservableObject {
             guard let self else { return }
             if let loaded = try? await asset.load(.duration) {
                 let seconds = CMTimeGetSeconds(loaded)
-                if seconds.isFinite, seconds > 0 {
+                if seconds.isFinite, seconds > 0, self.episode?.vid == episodeVID {
                     self.duration = seconds
                 }
             }
+            // 等时长期间用户可能已切集/退出，别把旧集播出声。
+            guard !self.stopped, self.episode?.vid == episodeVID else { return }
             // 续播点离结尾太近就从头播，避免一打开就跳下一集。
             if startAt > 5, self.duration == 0 || startAt < self.duration - 10 {
                 self.seek(to: startAt)
             }
-            guard !self.stopped else { return }
             self.player.play()
             self.isPlaying = true
             self.saveProgress(force: true)
+            // 本集已开播，后台预加载下一集：加密集提前下载解密进
+            // 缓存，切集秒开；未加密流播只多一次取源，不落缓存。
+            self.preloadNextEpisode()
         }
+    }
+
+    /// 预加载下一集。失败静默（真切过去时 prepare 会再试并报错）；
+    /// 已有同 vid 任务在跑/收尾就不重复发起。
+    private func preloadNextEpisode() {
+        guard hasNext, !stopped else { return }
+        let next = request.episodes[index + 1]
+        guard preloadTasks[next.vid] == nil else { return }
+        let vid = next.vid
+        preloadTasks[vid] = Task(priority: .utility) { [weak self] in
+            _ = try? await EpisodePreparer.prepare(vid: vid) { _ in }
+            self?.clearPreload(vid: vid)
+        }
+    }
+
+    private func clearPreload(vid: String) {
+        preloadTasks[vid] = nil
     }
 
     private func loadDanmaku(episode: HGEpisode) {
@@ -299,6 +352,16 @@ struct PlayerView: View {
     @State private var isFullscreen = false
     @State private var scrubbing = false
     @State private var scrubValue: Double = 0
+    /// 竖滑跟手位移（已阻尼），只作用于视频/弹幕层。
+    @State private var dragOffset: CGFloat = 0
+    /// 切集滑出动画进行中，忽略新手势，避免连滑串集。
+    @State private var isSwitching = false
+    @State private var isOnScreen = false
+    @State private var toastText: String?
+    @State private var lastTapAt: Date?
+    @State private var pendingTapWork: DispatchWorkItem?
+    @State private var hideControlsWork: DispatchWorkItem?
+    @State private var toastWork: DispatchWorkItem?
     @Environment(\.scenePhase) private var scenePhase
 
     init(request: PlayerRequest) {
@@ -311,31 +374,78 @@ struct PlayerView: View {
             Color.black.ignoresSafeArea()
             PlayerSurface(player: controller.player)
                 .ignoresSafeArea(edges: isFullscreen ? .all : [])
+                .offset(y: dragOffset)
             if controller.danmakuEnabled {
                 DanmakuOverlay(items: controller.danmaku,
                                currentTime: controller.currentTime,
                                isPlaying: controller.isPlaying,
                                resetKey: controller.episode?.vid ?? "")
                     .padding(.top, isFullscreen ? 24 : 8)
+                    .offset(y: dragOffset)
             }
-            tapAndSwipeLayer
+            // 手势层在视频/弹幕之上、控件之下。控件条是 overlay
+            // 底部条，只占自身区域：条外触摸全落到手势层，条内
+            // 按钮/进度条优先，不再有全屏层拦截竖滑。
+            gestureLayer
             statusLayer
+            if let toastText {
+                Text(toastText)
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .glassBar(cornerRadius: 22)
+                    .allowsHitTesting(false)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
+            }
+        }
+        .overlay(alignment: .top) { dragHint }
+        .overlay(alignment: .bottom) {
             if controlsVisible {
-                controlsLayer
+                controlsBar
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .navigationTitle("\(request.title) · 第\(controller.episode?.number ?? 0)集")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(isFullscreen ? .hidden : .visible, for: .navigationBar)
         .statusBarHidden(isFullscreen)
-        .onAppear { controller.start() }
+        .onAppear {
+            isOnScreen = true
+            controller.start()
+            showEpisodeToast()
+            scheduleControlsAutoHide()
+        }
         .onDisappear {
+            isOnScreen = false
+            pendingTapWork?.cancel()
+            hideControlsWork?.cancel()
+            toastWork?.cancel()
             controller.stop()
             setFullscreen(false)
         }
         .onChange(of: scenePhase) { phase in
             if phase == .background {
                 controller.pauseForBackground()
+            }
+        }
+        .onChange(of: controller.index) { _ in
+            // 上滑/下滑/按钮/自动下一集统一走这里提示集数。
+            showEpisodeToast()
+        }
+        .onChange(of: controller.isPlaying) { playing in
+            if playing {
+                scheduleControlsAutoHide()
+            } else {
+                // 暂停时控件常驻，方便继续操作。
+                hideControlsWork?.cancel()
+            }
+        }
+        .onChange(of: showComments) { open in
+            if open {
+                hideControlsWork?.cancel()
+            } else {
+                scheduleControlsAutoHide()
             }
         }
         .sheet(isPresented: $showComments) {
@@ -346,28 +456,207 @@ struct PlayerView: View {
         }
     }
 
-    // MARK: - 图层
+    // MARK: - 手势（点按 / 双击 / 竖滑切集，单一手势内区分）
 
-    private var tapAndSwipeLayer: some View {
+    /// 不用 onTapGesture + DragGesture 组合仲裁（真机互相抢）：
+    /// 一个 minimumDistance 0 的 DragGesture 全权处理——位移小
+    /// 是点按（再按时间间隔分单击/双击），竖向位移大是切集。
+    private var gestureLayer: some View {
         Color.clear
+            .ignoresSafeArea()
             .contentShape(Rectangle())
-            .onTapGesture {
-                withAnimation(.easeInOut(duration: 0.2)) {
-                    controlsVisible.toggle()
-                }
-            }
             .gesture(
-                DragGesture(minimumDistance: 60)
-                    .onEnded { value in
-                        // 竖滑切集：上滑下一集，下滑上一集。
-                        if value.translation.height < -60 {
-                            controller.playNext()
-                        } else if value.translation.height > 60 {
-                            controller.playPrevious()
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        guard !isSwitching else { return }
+                        let height = value.translation.height
+                        let width = value.translation.width
+                        if abs(height) > 12 || abs(width) > 12 {
+                            // 已是滑动，作废待判定的单击。
+                            pendingTapWork?.cancel()
+                            lastTapAt = nil
                         }
+                        if abs(height) >= abs(width) {
+                            dragOffset = dampedOffset(height)
+                        } else {
+                            dragOffset = 0
+                        }
+                    }
+                    .onEnded { value in
+                        guard !isSwitching else { return }
+                        let height = value.translation.height
+                        let width = value.translation.width
+                        if abs(height) < 12, abs(width) < 12 {
+                            dragOffset = 0
+                            handleTap()
+                            return
+                        }
+                        handleSwipeEnd(height: height, width: width,
+                                       predicted: value.predictedEndTranslation.height)
                     }
             )
     }
+
+    /// 跟手阻尼：正常方向 0.55 倍、上限 150；没有上/下一集的
+    /// 方向更硬（0.22 倍、上限 56），橡皮筋感提示滑不动。
+    private func dampedOffset(_ height: CGFloat) -> CGFloat {
+        let blocked = (height < 0 && !controller.hasNext)
+            || (height > 0 && !controller.hasPrevious)
+        let factor: CGFloat = blocked ? 0.22 : 0.55
+        let cap: CGFloat = blocked ? 56 : 150
+        return max(-cap, min(cap, height * factor))
+    }
+
+    /// 松手判定：位移过 70 切集；或快速甩动（预测终点过 170
+    /// 且实际位移过 24）也切。横向为主的滑动只回弹。
+    private func handleSwipeEnd(height: CGFloat, width: CGFloat, predicted: CGFloat) {
+        scheduleControlsAutoHide()
+        let vertical = abs(height) >= abs(width) * 0.7
+        let toNext = vertical && (height < -70 || (height < -24 && predicted < -170))
+        let toPrevious = vertical && (height > 70 || (height > 24 && predicted > 170))
+        if toNext {
+            if controller.hasNext {
+                switchEpisode(next: true)
+            } else {
+                rebound()
+                showToast("已经是最后一集")
+            }
+        } else if toPrevious {
+            if controller.hasPrevious {
+                switchEpisode(next: false)
+            } else {
+                rebound()
+                showToast("已经是第一集")
+            }
+        } else {
+            rebound()
+        }
+    }
+
+    private func rebound() {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+            dragOffset = 0
+        }
+    }
+
+    /// 切集动画：视频先朝滑动方向滑出，再真正 load 新集并复位
+    /// （集数提示由 index 的 onChange 统一弹）。
+    private func switchEpisode(next: Bool) {
+        isSwitching = true
+        withAnimation(.easeOut(duration: 0.18)) {
+            dragOffset = next ? -360 : 360
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+            isSwitching = false
+            guard isOnScreen else {
+                dragOffset = 0
+                return
+            }
+            if next {
+                controller.playNext()
+            } else {
+                controller.playPrevious()
+            }
+            dragOffset = 0
+        }
+    }
+
+    /// 单击显隐控件、双击暂停/播放。单击延迟 0.32s 等双击
+    /// 判定，双击优先；滑动在 onChanged 已作废待判单击。
+    private func handleTap() {
+        let now = Date()
+        if let last = lastTapAt, now.timeIntervalSince(last) < 0.32 {
+            pendingTapWork?.cancel()
+            lastTapAt = nil
+            guard case .ready = controller.phase else { return }
+            controller.togglePlay()
+            if !controlsVisible {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    controlsVisible = true
+                }
+            }
+            scheduleControlsAutoHide()
+            return
+        }
+        lastTapAt = now
+        let work = DispatchWorkItem {
+            lastTapAt = nil
+            withAnimation(.easeInOut(duration: 0.2)) {
+                controlsVisible.toggle()
+            }
+            if controlsVisible {
+                scheduleControlsAutoHide()
+            } else {
+                hideControlsWork?.cancel()
+            }
+        }
+        pendingTapWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: work)
+    }
+
+    /// 竖滑过半时的方向提示（顶部小胶囊，不挡手势）。
+    @ViewBuilder
+    private var dragHint: some View {
+        if abs(dragOffset) > 36, !isSwitching {
+            let toNext = dragOffset < 0
+            let available = toNext ? controller.hasNext : controller.hasPrevious
+            HStack(spacing: 4) {
+                Image(systemName: toNext ? "chevron.up" : "chevron.down")
+                Text(available ? (toNext ? "下一集" : "上一集")
+                     : (toNext ? "已经是最后一集" : "已经是第一集"))
+            }
+            .font(.caption.bold())
+            .foregroundColor(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .glassBar(cornerRadius: 16)
+            .padding(.top, isFullscreen ? 16 : 8)
+            .allowsHitTesting(false)
+        }
+    }
+
+    // MARK: - 提示与控件自动隐藏
+
+    private func showEpisodeToast() {
+        guard let episode = controller.episode else { return }
+        showToast("第 \(episode.number) 集")
+    }
+
+    private func showToast(_ text: String) {
+        toastWork?.cancel()
+        withAnimation(.easeInOut(duration: 0.18)) {
+            toastText = text
+        }
+        let work = DispatchWorkItem {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                toastText = nil
+            }
+        }
+        toastWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95, execute: work)
+    }
+
+    /// 显示后 3.5s 无操作自动隐藏。暂停/拖进度/评论打开时不隐
+    /// （调用时与触发时双重检查）；恢复播放、拖完、关评论、
+    /// 点按显示、操作控件都会重新计时。
+    private func scheduleControlsAutoHide() {
+        hideControlsWork?.cancel()
+        guard controlsVisible, controller.isPlaying, !scrubbing, !showComments else {
+            return
+        }
+        let work = DispatchWorkItem {
+            guard controlsVisible, controller.isPlaying, !scrubbing, !showComments else {
+                return
+            }
+            withAnimation(.easeInOut(duration: 0.25)) {
+                controlsVisible = false
+            }
+        }
+        hideControlsWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5, execute: work)
+    }
+
+    // MARK: - 图层
 
     @ViewBuilder
     private var statusLayer: some View {
@@ -381,6 +670,7 @@ struct PlayerView: View {
                     .font(.footnote)
                     .foregroundColor(.white)
             }
+            .allowsHitTesting(false)
         case .failed(let message):
             VStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -406,84 +696,91 @@ struct PlayerView: View {
         }
     }
 
-    private var controlsLayer: some View {
-        VStack {
-            Spacer()
-            VStack(spacing: 10) {
-                HStack(spacing: 14) {
-                    Button {
-                        controller.playPrevious()
-                    } label: {
-                        Image(systemName: "backward.end.fill")
-                    }
-                    .disabled(!controller.hasPrevious)
-
-                    Button {
-                        controller.togglePlay()
-                    } label: {
-                        Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.title3)
-                    }
-
-                    Button {
-                        controller.playNext()
-                    } label: {
-                        Image(systemName: "forward.end.fill")
-                    }
-                    .disabled(!controller.hasNext)
-
-                    Text("\(HongGuoFormat.time(displayTime)) / \(HongGuoFormat.time(controller.duration))")
-                        .font(.caption.monospacedDigit())
-
-                    Spacer()
-
-                    Button {
-                        controller.danmakuEnabled.toggle()
-                    } label: {
-                        Text("弹")
-                            .font(.caption.bold())
-                            .padding(4)
-                            .background(controller.danmakuEnabled
-                                        ? Color.accentColor : Color.white.opacity(0.25))
-                            .cornerRadius(4)
-                    }
-
-                    Button {
-                        showComments = true
-                    } label: {
-                        Image(systemName: "text.bubble")
-                    }
-
-                    Button {
-                        setFullscreen(!isFullscreen)
-                    } label: {
-                        Image(systemName: isFullscreen
-                              ? "arrow.down.right.and.arrow.up.left"
-                              : "arrow.up.left.and.arrow.down.right")
-                    }
+    /// 底部玻璃控件条：overlay 定位，只占自身区域，不拦截条外触摸。
+    private var controlsBar: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 14) {
+                Button {
+                    controller.playPrevious()
+                    scheduleControlsAutoHide()
+                } label: {
+                    Image(systemName: "backward.end.fill")
                 }
-                .foregroundColor(.white)
+                .disabled(!controller.hasPrevious)
+                .opacity(controller.hasPrevious ? 1 : 0.35)
 
-                Slider(value: Binding(
-                    get: { scrubbing ? scrubValue : controller.currentTime },
-                    set: { scrubValue = $0 }),
-                       in: 0...max(controller.duration, 1),
-                       onEditingChanged: { editing in
-                           scrubbing = editing
-                           if !editing {
-                               controller.seek(to: scrubValue)
-                           }
-                       })
-                    .tint(.white)
-                    .disabled(controller.duration <= 0)
+                Button {
+                    controller.togglePlay()
+                    scheduleControlsAutoHide()
+                } label: {
+                    Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.title3)
+                }
+
+                Button {
+                    controller.playNext()
+                    scheduleControlsAutoHide()
+                } label: {
+                    Image(systemName: "forward.end.fill")
+                }
+                .disabled(!controller.hasNext)
+                .opacity(controller.hasNext ? 1 : 0.35)
+
+                Text("\(HongGuoFormat.time(displayTime)) / \(HongGuoFormat.time(controller.duration))")
+                    .font(.caption.monospacedDigit())
+
+                Spacer()
+
+                Button {
+                    controller.danmakuEnabled.toggle()
+                    scheduleControlsAutoHide()
+                } label: {
+                    Text("弹")
+                        .font(.caption.bold())
+                        .padding(4)
+                        .background(controller.danmakuEnabled
+                                    ? Color.accentColor : Color.white.opacity(0.25))
+                        .cornerRadius(4)
+                }
+
+                Button {
+                    showComments = true
+                } label: {
+                    Image(systemName: "text.bubble")
+                }
+
+                Button {
+                    setFullscreen(!isFullscreen)
+                    scheduleControlsAutoHide()
+                } label: {
+                    Image(systemName: isFullscreen
+                          ? "arrow.down.right.and.arrow.up.left"
+                          : "arrow.up.left.and.arrow.down.right")
+                }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(
-                LinearGradient(colors: [.clear, .black.opacity(0.65)],
-                               startPoint: .top, endPoint: .bottom)
-            )
+            .foregroundColor(.white)
+
+            Slider(value: Binding(
+                get: { scrubbing ? scrubValue : controller.currentTime },
+                set: { scrubValue = $0 }),
+                   in: 0...max(controller.duration, 1),
+                   onEditingChanged: { editing in
+                       scrubbing = editing
+                       if editing {
+                           hideControlsWork?.cancel()
+                       } else {
+                           controller.seek(to: scrubValue)
+                           scheduleControlsAutoHide()
+                       }
+                   })
+                .tint(.white)
+                .disabled(controller.duration <= 0)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .glassBar()
+        .padding(.horizontal, 12)
+        .padding(.bottom, isFullscreen ? 16 : 10)
     }
 
     private var displayTime: Double {
