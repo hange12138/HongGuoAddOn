@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
-	<string>红果</string>
+	<string>剧多</string>
 	<key>CFBundleExecutable</key>
 	<string>HongGuoAddOn</string>
 	<key>CFBundleIdentifier</key>
@@ -17,9 +17,11 @@
 	<key>CFBundlePackageType</key>
 	<string>FMWK</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>2.3</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>61</string>
+	<key>HGCoreHotBase</key>
+	<string>3</string>
 	<key>MinimumOSVersion</key>
 	<string>18.4</string>
 </dict>

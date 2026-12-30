@@ -1,19 +1,21 @@
-HongGuoAddOn — LiveContainer UIAddOn 红果短剧插件
-Copyright (C) 2026 HongGuoAddOn contributors
+剧多（HongGuoAddOn）— LiveContainer UIAddOn 短剧插件
+作者：N。仅供个人学习使用。
+Copyright (C) 2026 N
 
-本插件以 GNU General Public License v3.0 发布，许可证全文见仓库根目录
-LICENSE 文件。
+本插件以 GNU General Public License v3.0 发布，许可证全文见仓库
+根目录 LICENSE 文件。
 
 第三方来源与署名：
 
-- 取源 JS 核心 hgcore.js 来自 GuoDuo（果多，红果短剧第三方客户端，
-  https://github.com/81199000/GuoDuo ，路径 HongGuo/Resources/hgcore.js），
-  GPL-3.0。该文件不提交进本仓库，构建时按 Resources/hgcore.pin 钉住的
-  commit 取用并校验 SHA-256，随 framework 产物分发时整个插件按
-  GPL-3.0 提供对应源码（即本仓库）。
-- 本插件的界面、功能与设置以 GuoDuo 为参照，后续阶段移植的 GuoDuo
-  Swift 源码（GPL-3.0）保留其原有版权与许可证声明，同样按 GPL-3.0
-  随本仓库公开。
-- 红果、西饭、河马等平台名称与内容归各自权利人所有；本插件与红果短剧 /
-  字节跳动、西饭、河马及任何内容方没有任何隶属、合作或授权关系，
-  不存储、不提供任何视频内容，片源均来自各平台接口。仅供个人学习研究。
+- 界面、功能、设置与取源 JS 核心整套移植自 GuoDuo（果多，红果
+  短剧第三方客户端，https://github.com/81199000/GuoDuo ，GPL-3.0）：
+  Swift 源码在 Sources/GuoDuo/（保留其原有版权与许可证声明），
+  hgcore.js、字体与 Logo 图片不提交进本仓库，构建时按
+  Resources/hgcore.pin 钉住的 commit 取用，随 framework 分发时
+  整个插件按 GPL-3.0 提供对应源码（即本仓库）。
+- 字体 MaShanZheng-Regular 按 SIL Open Font License 1.1 分发，
+  许可证全文随包附带（Fonts-OFL.txt）。
+- 红果、西饭、河马等平台名称与内容归各自权利人所有；本插件与
+  红果短剧 / 字节跳动、西饭、河马及任何内容方没有任何隶属、
+  合作或授权关系，不存储、不提供任何视频内容，片源均来自各
+  平台接口。仅供个人学习使用。

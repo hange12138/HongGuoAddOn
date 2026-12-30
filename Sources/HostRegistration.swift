@@ -1,34 +1,23 @@
 import UIKit
 import SwiftUI
 
-// 宿主统一插件接口的第一个样例（红果只用公开接口，不依赖宿主私有符号）：
-// 运行时按类名查找 LCUITweakHelper，constructor 里注册一次。
-// 旧宿主没有对应方法就静默跳过，至少能从设置页打开。
+// 剧多插件入口：果多整套界面（HGRootView）原样做成 LiveContainer
+// UIAddOn 插件。运行时按类名查找 LCUITweakHelper，constructor 里
+// 注册一次，只注册不初始化；旧宿主没有对应方法就静默跳过。
 //
-// 公开接口（Utilities/LCUITweakHelper.h）：
-//   +[LCUITweakHelper registerAddOnPageWithID:title:iconData:builder:]
-//     pageID:   NSString  稳定 id，跨版本不变（桌面图标位置按它存），
-//                         本插件 "com.hongguo.addon"；同 id 首个注册胜出
-//     title:    NSString  图标下/卡片上的名字，本插件 "红果"
-//     iconData: NSData?   PNG 方形 ≥180x180，nil = 通用拼图块
-//     builder:  UIViewController * (^)(void)
-//                         首次打开时调用一次，返回的 VC 在多次打开间
-//                         被宿主保留（同设置/应用源），划卡关闭或插件
-//                         关闭后丢弃，下次打开重新构建
-//   +[LCUITweakHelper registerSettingsPage:]  设置页入口（兜底）
-//   +[LCUITweakHelper registerTabBarItem:tag:tabBarText:tabBarSystemImage:]
-//     官方 LiveContainer 的底部 tab 入口（官方没有整页接口，靠它呈现）；
-//     personal 容器里同插件整页+tab 去重、整页胜出，仍是桌面图标。
+// 三个入口：
+//   桌面整页 registerAddOnPageWithID:title:iconData:builder:
+//     pageID "com.hongguo.addon" 稳定不变（桌面图标位置按它存）
+//   官方 LC 底部 tab registerTabBarItem:...
+//   插件管理设置页 registerSettingsPage:（果多原设置页 HGMineSettings）
 //
-// 方向：宿主容器 VC 把 supportedInterfaceOrientations 等转发给插件
-// VC，方向政策由插件 VC 自己声明（见 HongGuoHostingController）；
-// 宿主 Info.plist 已含横竖屏与后台音频，插件无需也不能改。
+// 方向：宿主容器 VC 把 supportedInterfaceOrientations 转发给插件
+// VC，方向政策由插件 VC 声明（见 JuDuoHostingController），
+// 果多 HGOrientation 的冻结/手动锁定逻辑在此生效。
 enum HostRegistration {
     static let pageID = "com.hongguo.addon"
-    static let title = "红果"
+    static let title = "剧多"
 
-    /// constructor 时调用一次。只做运行时查找 + 注册；builder 在用户
-    /// 首次打开页面时才执行，注册本身不初始化 JS 核心、不发请求。
     static func register() {
         registerAddOnPage()
         registerTab()
@@ -36,20 +25,17 @@ enum HostRegistration {
     }
 
     static func makeRootViewController() -> UIViewController {
-        let controller = HongGuoHostingController(rootView: HongGuoRootView())
+        let controller = JuDuoHostingController(rootView: HGRootView())
         controller.title = title
         return controller
     }
 
-    // 桌面整页（伪内置页）：图标打开、整页呈现、切换器卡片由宿主负责，
-    // 页面内容归插件。VC 被宿主保留期间，播放页靠 viewWillDisappear
-    // （SwiftUI onDisappear）停播放存进度，重开时在原地恢复。
     private static func registerAddOnPage() {
         guard let helper = NSClassFromString("LCUITweakHelper") else { return }
         let selector = NSSelectorFromString(
             "registerAddOnPageWithID:title:iconData:builder:")
         guard helper.responds(to: selector) else {
-            NSLog("[HongGuoAddOn] 宿主暂无统一插件页接口，先走设置页入口")
+            NSLog("[JuDuo] 宿主暂无统一插件页接口，先走设置页入口")
             return
         }
         let builder: @convention(block) () -> UIViewController = {
@@ -67,13 +53,9 @@ enum HostRegistration {
                  title as NSString,
                  iconData,
                  builder as AnyObject)
-        NSLog("[HongGuoAddOn] 已注册桌面页（红果，%@）", pageID)
+        NSLog("[JuDuo] 已注册桌面页（剧多，%@）", pageID)
     }
 
-    // 官方 LC 的底部 tab 入口：官方没有 registerAddOnPage（探活跳过），
-    // tab 是它唯一的整页呈现。personal 容器同插件整页+tab 去重、整页
-    // 胜出，不会多出 tab。constructor 路径只传字符串和 block，零 UIKit。
-    // tag 避开官方保留的 apps/settings/tweaks/sources，用插件 id。
     private static func registerTab() {
         guard let helper = NSClassFromString("LCUITweakHelper") else { return }
         let selector = NSSelectorFromString(
@@ -91,60 +73,71 @@ enum HostRegistration {
                  pageID as NSString,
                  title as NSString,
                  "play.rectangle.fill" as NSString)
-        NSLog("[HongGuoAddOn] 已注册 tab 入口（红果，%@）", pageID)
+        NSLog("[JuDuo] 已注册 tab 入口（剧多，%@）", pageID)
     }
 
-    // 设置页入口：宿主按 framework 文件名派生 identifier
-    // （external.HongGuoAddOn.framework），插件管理页里点插件行进入
-    // 插件自己的设置页（外观/弹幕/播放/数据/关于），不再给根页面。
+    // 设置页入口：插件管理页里点插件行进入果多原设置页
+    // （外观/播放/弹幕/菜单手势/存储/电视/通知/关于，功能都在）。
     private static func registerSettingsPage() {
         guard let helper = NSClassFromString("LCUITweakHelper") else { return }
         let selector = NSSelectorFromString("registerSettingsPage:")
         guard helper.responds(to: selector) else { return }
         let builder: @convention(block) () -> UIViewController = {
-            let controller = UIHostingController(rootView: SettingsView())
-            controller.title = "红果设置"
+            let controller = UIHostingController(rootView: JuDuoSettingsView())
+            controller.title = "剧多设置"
             return controller
         }
         typealias RegisterFunction = @convention(c) (AnyClass, Selector, AnyObject) -> Void
         let implementation = helper.method(for: selector)
         let function = unsafeBitCast(implementation, to: RegisterFunction.self)
         function(helper, selector, builder as AnyObject)
-        NSLog("[HongGuoAddOn] 已注册设置页入口")
+        NSLog("[JuDuo] 已注册设置页入口")
+    }
+}
+
+/// 插件管理里的设置页：果多 HGMineSettings 原样，登录态现查，
+/// 退出登录走果多原逻辑（切回游客库 + HGAPI.logout）。
+struct JuDuoSettingsView: View {
+    @State private var signedIn = false
+    @AppStorage(HGAppearance.key) private var appearance = HGAppearance.dark.rawValue
+
+    var body: some View {
+        NavigationStack {
+            HGMineSettings(signedIn: signedIn, onLogout: {
+                Task {
+                    HGLibrary.shared.switchAccount(nil)
+                    signedIn = false
+                    try? await HGAPI.logout()
+                }
+            })
+        }
+        .tint(HGTheme.accent)
+        .preferredColorScheme(HGAppearance(rawValue: appearance) == .system ? nil
+                              : (HGAppearance(rawValue: appearance) == .light ? .light : .dark))
+        .onAppear { HGPluginBootstrap.runOnce() }
+        .task { signedIn = (try? await HGAPI.accountStatus())?.signedIn == true }
     }
 }
 
 /// 根页面容器：方向政策由本 VC 声明，宿主容器转发过来。
-/// 默认竖屏为主（可转横屏），播放器全屏时只许横屏。
-final class HongGuoHostingController: UIHostingController<HongGuoRootView> {
+/// 果多原逻辑（HGAppDelegate.supportedInterfaceOrientations）：
+/// 触控板冻结 > 播放页手动锁定 > 横竖都跟系统转（除倒置）。
+final class JuDuoHostingController: UIHostingController<HGRootView> {
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        OrientationGate.shared.landscapeOnly ? .landscape : .allButUpsideDown
+        if let frozen = HGOrientation.frozenMask { return frozen }
+        if let manual = HGOrientation.manualMask { return manual }
+        return [.portrait, .landscapeLeft, .landscapeRight]
     }
 
     override var shouldAutorotate: Bool { true }
-}
 
-/// 播放器横屏开关（单例，播放页进入全屏时打开、退出/消失时关掉）。
-final class OrientationGate {
-    static let shared = OrientationGate()
-    private init() {}
-
-    var landscapeOnly = false {
-        didSet {
-            DispatchQueue.main.async {
-                guard let scene = UIApplication.shared.connectedScenes
-                    .compactMap({ $0 as? UIWindowScene })
-                    .first(where: { $0.activationState == .foregroundActive })
-                    ?? UIApplication.shared.connectedScenes
-                        .compactMap({ $0 as? UIWindowScene }).first else { return }
-                scene.keyWindow?.rootViewController?
-                    .setNeedsUpdateOfSupportedInterfaceOrientations()
-                let mask: UIInterfaceOrientationMask = self.landscapeOnly
-                    ? .landscapeRight : .portrait
-                scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
-                    NSLog("[HongGuoAddOn] 方向切换未生效: %@", error.localizedDescription)
-                }
-            }
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        // 插件内弹播放页/设置/扫码时 presentedViewController 非空，不停；
+        // 回 LiveContainer 桌面、切宿主 tab、整页被推出时暂停并存进度。
+        // 听书模式开启时 HGPlaybackSession.pauseAllForPluginExit 内部放行。
+        if presentedViewController == nil {
+            HGPlaybackSession.pauseAllForPluginExit()
         }
     }
 }
