@@ -16,6 +16,9 @@ import SwiftUI
 //                         被宿主保留（同设置/应用源），划卡关闭或插件
 //                         关闭后丢弃，下次打开重新构建
 //   +[LCUITweakHelper registerSettingsPage:]  设置页入口（兜底）
+//   +[LCUITweakHelper registerTabBarItem:tag:tabBarText:tabBarSystemImage:]
+//     官方 LiveContainer 的底部 tab 入口（官方没有整页接口，靠它呈现）；
+//     personal 容器里同插件整页+tab 去重、整页胜出，仍是桌面图标。
 //
 // 方向：宿主容器 VC 把 supportedInterfaceOrientations 等转发给插件
 // VC，方向政策由插件 VC 自己声明（见 HongGuoHostingController）；
@@ -28,6 +31,7 @@ enum HostRegistration {
     /// 首次打开页面时才执行，注册本身不初始化 JS 核心、不发请求。
     static func register() {
         registerAddOnPage()
+        registerTab()
         registerSettingsPage()
     }
 
@@ -64,6 +68,30 @@ enum HostRegistration {
                  iconData,
                  builder as AnyObject)
         NSLog("[HongGuoAddOn] 已注册桌面页（红果，%@）", pageID)
+    }
+
+    // 官方 LC 的底部 tab 入口：官方没有 registerAddOnPage（探活跳过），
+    // tab 是它唯一的整页呈现。personal 容器同插件整页+tab 去重、整页
+    // 胜出，不会多出 tab。constructor 路径只传字符串和 block，零 UIKit。
+    // tag 避开官方保留的 apps/settings/tweaks/sources，用插件 id。
+    private static func registerTab() {
+        guard let helper = NSClassFromString("LCUITweakHelper") else { return }
+        let selector = NSSelectorFromString(
+            "registerTabBarItem:tag:tabBarText:tabBarSystemImage:")
+        guard helper.responds(to: selector) else { return }
+        let builder: @convention(block) () -> UIViewController = {
+            makeRootViewController()
+        }
+        typealias RegisterFunction = @convention(c) (
+            AnyClass, Selector, AnyObject, NSString, NSString, NSString) -> Void
+        let implementation = helper.method(for: selector)
+        let function = unsafeBitCast(implementation, to: RegisterFunction.self)
+        function(helper, selector,
+                 builder as AnyObject,
+                 pageID as NSString,
+                 title as NSString,
+                 "play.rectangle.fill" as NSString)
+        NSLog("[HongGuoAddOn] 已注册 tab 入口（红果，%@）", pageID)
     }
 
     // 设置页入口（兜底）：宿主按 framework 文件名派生 identifier

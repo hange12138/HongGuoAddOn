@@ -81,9 +81,12 @@ GitHub Actions（`.github/workflows/build.yml`）推送到 main 自动
 
 1. 宿主 **设置 → 插件管理 → 右上角 +**，选择 `HongGuoAddOn.framework`；
 2. 重启宿主（UIAddOns 在启动时 dlopen，导入/启停后都要重启才生效）；
-3. 入口二选一：
-   - **桌面图标「红果」**：走宿主统一插件接口注册（见下节），
-     插件与总开关都开着时图标在桌面，点开整页；
+3. 入口按宿主分：
+   - **personal 容器桌面图标「红果」**：走宿主统一插件接口注册
+     （见下节），插件与总开关都开着时图标在桌面，点开整页；
+     同插件的 tab 注册被整页去重，不会多出底部 tab；
+   - **官方 LiveContainer 底部 tab「红果」**：官方没有整页接口，
+     插件改注册官方的 `registerTabBarItem:`，以 tab 形式呈现；
    - **兜底**：设置 → 插件管理 → 点 HongGuoAddOn 行
      （`registerSettingsPage:`，旧宿主没有统一接口时靠它）。
 
