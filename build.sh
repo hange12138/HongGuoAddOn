@@ -37,7 +37,7 @@ hgcore_sha256() {
 }
 
 if [ ! -f Resources/hgcore.js ] || [ "$(hgcore_sha256 Resources/hgcore.js)" != "$HGCORE_SHA256" ]; then
-  echo "==> 按钉版本取 hgcore.js（GuoDuo $HGCORE_COMMIT）"
+  echo "==> 按钉版本取 hgcore.js（GuoDuo ${HGCORE_COMMIT}）"
   HGCORE_TMP="$(mktemp -d)"
   trap 'rm -rf "$HGCORE_TMP"' EXIT
   git init -q "$HGCORE_TMP/repo"
@@ -54,7 +54,7 @@ if [ "$(hgcore_sha256 Resources/hgcore.js)" != "$HGCORE_SHA256" ]; then
   echo "实际 $(hgcore_sha256 Resources/hgcore.js)" >&2
   exit 1
 fi
-echo "==> hgcore.js 已校验（GuoDuo $HGCORE_COMMIT）"
+echo "==> hgcore.js 已校验（GuoDuo ${HGCORE_COMMIT}）"
 
 rm -rf "$FRAMEWORK"
 mkdir -p "$FRAMEWORK/Headers" "$OUT_DIR/obj"
