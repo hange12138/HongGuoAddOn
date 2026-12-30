@@ -1,0 +1,49 @@
+name: Build HongGuoAddOn framework
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["dist/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch hgcore.js from GuoDuo (GPL-3.0, not committed here)
+        run: |
+          git clone --depth 1 https://github.com/81199000/GuoDuo /tmp/GuoDuo
+          cp /tmp/GuoDuo/HongGuo/Resources/hgcore.js Resources/hgcore.js
+          ls -l Resources/hgcore.js
+      - name: Build framework with Xcode SDK
+        id: build
+        run: |
+          set -o pipefail
+          bash build.sh 2>&1 | tee build.log
+      # 公开仓：framework zip 内含 hgcore.js（GPL-3.0），不提交进仓库，
+      # 只作 Actions artifact；dist/ 只回提交状态与日志。
+      - name: Package framework as artifact only
+        if: success()
+        run: (cd build && zip -ry HongGuoAddOn.framework.zip HongGuoAddOn.framework)
+      - name: Publish status back to repo
+        if: always()
+        run: |
+          mkdir -p dist
+          rm -f dist/HongGuoAddOn.framework.zip
+          if [ -d build/HongGuoAddOn.framework ]; then
+            echo success > dist/build-status.txt
+          else
+            echo failure > dist/build-status.txt
+          fi
+          cp build.log dist/build.log 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist
+          git commit -m "build result [skip ci]" || exit 0
+          git push
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: HongGuoAddOn-framework
+          path: build/HongGuoAddOn.framework.zip
