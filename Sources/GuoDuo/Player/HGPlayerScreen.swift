@@ -76,6 +76,7 @@ struct HGPlayerScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.hgHostTabExtraBottom) private var hostTabExtraBottom
     @State private var session: HGPlaybackSession
     @State private var page: Int?
     @State private var library = HGLibrary.shared
@@ -822,7 +823,9 @@ struct HGPlayerScreen: View {
             .padding(.leading, capsuleLeft ? HGNavPlacement.reserve(left: true) : DDMedia.chromeSidePadding)
             .padding(.trailing, capsuleLeft ? DDMedia.chromeSidePadding : HGNavPlacement.reserve(left: false))
             .padding(.leading, islandDodge.leading)
-            .padding(.bottom, max(safeBottom - 12, 12) + (feed != nil ? 49 : 0))
+            // 有宿主 tab 时整块抬到 tab 栏上方再留 16（只抬 tab 高度会被栏沿挡住下半截）；
+            // 无 tab 容器 feedTabExtra 为 0，回到原位
+            .padding(.bottom, max(safeBottom - 12, 12) + feedTabExtra + (feedTabExtra > 0 ? 16 : 0))
             // 「更多」开着：点菜单以外任何地方都收起（这一下只收菜单，不传给视频）
             if navMoreOpen {
                 Color.clear
@@ -891,7 +894,7 @@ struct HGPlayerScreen: View {
         _ = backOnRail
         // 栏下面固定要留的：进度条那 36 + 底部安全区；
         // 栏上面要躲开右上角的信号 / 时间圈：顶部安全区再加 16pt 间隙（外屏的信号圈比安全区还往下伸）
-        let below = max(safeBottom, 18) + 36
+        let below = max(safeBottom, 18) + 36 + feedTabExtra
         let above = max(safeTop, 12) + statusClearance
         let room = window.height - below - above
         // 栏底空白 36（外屏）。内屏：栏底离屏幕下沿的距离直接照抄外屏实际算出来的那个数，
@@ -953,7 +956,7 @@ struct HGPlayerScreen: View {
     /// 底边让开左下角的剧名和那一排按钮；沉浸时都藏了，落到底
     private var sideDanmakuBottom: CGFloat {
         if clean { return 24 }
-        let bar = max(safeBottom - 12, 12) + DYTikTokBar.rowHeight + DYTikTokBar.gapAboveBar
+        let bar = max(safeBottom - 12, 12) + feedTabExtra + (feedTabExtra > 0 ? 16 : 0) + DYTikTokBar.rowHeight + DYTikTokBar.gapAboveBar
         return bar + (!minimal || peek || pausedByUser ? 100 : 0)
     }
 
@@ -1095,7 +1098,7 @@ struct HGPlayerScreen: View {
             }
             .padding(.horizontal, DDMedia.chromeSidePadding).padding(.top, safeTop)
             Spacer()
-            if !consoleShown { progressBar.padding(.bottom, 12) }
+            if !consoleShown { progressBar.padding(.bottom, 12 + feedTabExtra) }
         }
     }
 
@@ -1104,6 +1107,10 @@ struct HGPlayerScreen: View {
     private var safeBottom: CGFloat {
         outerPortrait ? ((UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom ?? 34) : layerInsets.bottom
     }
+
+    /// 刷剧页底部避让宿主 tab 栏的抬高量：根视图按主页胶囊同款量法量出来
+    /// （有 tab 约 49、无 tab 容器为 0），不写死；完整播放页 tab 隐藏，恒为 0
+    private var feedTabExtra: CGFloat { feed != nil ? hostTabExtraBottom : 0 }
 
     /// 左下信息：剧名（加粗）+ 集数 / 播放量（次要色），DouDuo 信息区同款字号与阴影
     private func info(_ ep: HGEpisode) -> some View {
@@ -1216,7 +1223,7 @@ struct HGPlayerScreen: View {
                         .offset(x: -10, y: -40)
                 }
             }
-            .modifier(HGNavPlaced(onLeft: capsuleLeft, extraBottom: feed != nil ? 49 : 0))
+            .modifier(HGNavPlaced(onLeft: capsuleLeft, extraBottom: feedTabExtra))
     }
 
     /// 底部 TikTok 一排：点赞 / 评论 / 收藏 / 选集

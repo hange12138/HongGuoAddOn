@@ -187,9 +187,19 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
             inner.setNavigationBarHidden(true, animated: false)
         }
         let depth = inner?.viewControllers.count ?? 1
-        // 标题跟内层当前页走（一级「设置」，二级各子页标题），与返回同一行
-        let title = inner?.topViewController?.title ?? "设置"
+        // 标题跟内层当前页走（一级「设置」，二级各子页标题），与返回同一行。
+        // 必须写 navigationItem.title：宿主 SwiftUI 会给包着插件的 VC 写一个
+        // 空的 navigationItem.title，只写 host.title 会被它盖住、栏上没标题。
+        let innerTitle = [inner?.topViewController?.navigationItem.title,
+                          inner?.topViewController?.title]
+            .compactMap { $0 }.first { !$0.isEmpty }
+        let title = innerTitle ?? (depth <= 1 ? "设置" : host.navigationItem.title ?? "设置")
         if host.title != title { host.title = title }
+        if host.navigationItem.title != title { host.navigationItem.title = title }
+        if host.navigationItem.titleView != nil { host.navigationItem.titleView = nil }
+        if host.navigationItem.largeTitleDisplayMode != .never {
+            host.navigationItem.largeTitleDisplayMode = .never
+        }
         if !host.navigationItem.hidesBackButton { host.navigationItem.hidesBackButton = true }
         if host.navigationItem.leftBarButtonItem !== backButton {
             host.navigationItem.leftBarButtonItem = backButton

@@ -124,6 +124,9 @@ extension EnvironmentValues {
     @Entry var hgRailEnterAt: Date? = nil
     /// 推荐是不是当前选中的 tab（TabView 会把没选中的页也挂着，不能靠 onAppear 判断）
     @Entry var hgFeedFront = false
+    /// 宿主 tab 栏占的高度（根视图安全区量出来：有 tab 时约 49，无 tab 容器为 0）；
+    /// 刷剧页底部元素按它动态抬高，跟主页胶囊同一个量法
+    @Entry var hgHostTabExtraBottom: CGFloat = 0
 }
 
 extension HGRootTab {
@@ -183,6 +186,8 @@ struct HGRootView: View {
                             // 推荐页横屏不显示主菜单胶囊（视频右侧是点赞那排 + 返回键）
                             .environment(\.hgSideRail, sideRail && t != .feed)
                             .environment(\.hgFeedFront, tab == .feed)
+                            // 主页胶囊同款量法：安全区底部超出 home 指示条 34 的部分就是宿主 tab 栏
+                            .environment(\.hgHostTabExtraBottom, max(0, geo.safeAreaInsets.bottom - 34))
                             .toolbarBackgroundVisibility(.automatic, for: .tabBar)
                             .toolbarColorScheme(t == .feed || (t == .discover && homeStyle == HGHomeStyle.shelf.rawValue) ? .dark : nil, for: .tabBar)
                             // 插件版：果多内层标签栏由宿主容器在 UIKit 层隐藏，

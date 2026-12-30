@@ -344,6 +344,7 @@ struct HGFeedView: View {
     @State private var detailSeries: HGSeries?
     @State private var active = false
     @Environment(\.hgFeedFront) private var front
+    @Environment(\.hgHostTabExtraBottom) private var hostTabExtraBottom
     /// 右侧栏 / 顶部频道进场动画：0 → 1（从首页标签栏胶囊的位置长出来）
     @State private var railMorph: CGFloat = 0
     @State private var railEnterAt: Date?
@@ -398,7 +399,7 @@ struct HGFeedView: View {
             .frame(width: geo.width, height: geo.height)
             // 当前视频的菜单栏：固定层，不在滚动内容里（滑视频时不跟着跑、不跳）
             .overlayPreferenceValue(HGFeedChromeKey.self, alignment: .topLeading) { c in
-                if let c { c.view.environment(\.hgRailMorph, railMorph).environment(\.hgRailEnterAt, railEnterAt).frame(width: c.size.width, height: c.size.height).id(c.id) }
+                if let c { c.view.environment(\.hgRailMorph, railMorph).environment(\.hgRailEnterAt, railEnterAt).environment(\.hgHostTabExtraBottom, hostTabExtraBottom).frame(width: c.size.width, height: c.size.height).id(c.id) }
             }
             .clipped()
             // 顶部频道：推荐 / 真人剧 / 漫剧（红果首页同款；登录了按账号推荐）
