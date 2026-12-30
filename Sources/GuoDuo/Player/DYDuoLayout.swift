@@ -217,11 +217,7 @@ extension View {
 
     @ViewBuilder
     func dyCommentStatusVisibility(hidden: Bool) -> some View {
-        if #available(iOS 27.0, *) {
-            toolbarVisibility(hidden ? .hidden : .automatic, for: .statusBar)
-        } else {
-            self
-        }
+        statusBarHidden(hidden)
     }
 }
 

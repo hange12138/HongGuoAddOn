@@ -1,6 +1,8 @@
 import Foundation
 import UIKit
 import SwiftUI
+import UniformTypeIdentifiers
+import CoreTransferable
 
 /// 插件 framework 自己的 bundle 与资源/数据隔离根。
 ///
@@ -77,4 +79,37 @@ struct HGMultipartForm {
         body.append(Data("\r\n".utf8))
     }
     func finished() -> Data { body + Data("--\(boundary)--\r\n".utf8) }
+}
+
+/// 相册选视频的 Transferable（原在反馈文件里，反馈去掉后电视壁纸/广场仍要用）。
+struct HGPickedMovie: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { SentTransferredFile($0.url) } importing: { r in
+            let ext = r.file.pathExtension.isEmpty ? "mov" : r.file.pathExtension
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent("hg-src-\(UUID().uuidString.prefix(8)).\(ext)")
+            try FileManager.default.copyItem(at: r.file, to: dst)
+            return Self(url: dst)
+        }
+    }
+}
+
+// MARK: - iOS 27.1 折叠屏 API 编译垫片
+// CI 的 macos-26-intel 池 SDK 里还没有 reservedRegions / onHingeChange /
+// toolbarVerticalBehavior（果多用更新的 Xcode 编）。这里给空实现让整套
+// 折叠布局代码能编译：普通 iPhone 上本来就恒为无折痕/无遮挡区，行为不变；
+// 将来 CI SDK 升到含这些 API 时删掉本段即可恢复折叠屏真功能。
+enum HGReservedRegionKind { case division, occlusion }
+enum HGReservedLayoutDirectionBehavior { case fixed }
+struct HGReservedRegion { let frame: CGRect; let isActive: Bool }
+extension GeometryProxy {
+    func reservedRegions(kind: HGReservedRegionKind,
+                         layoutDirectionBehavior: HGReservedLayoutDirectionBehavior = .fixed) -> [HGReservedRegion] { [] }
+}
+enum HGToolbarVerticalBehavior { case disabled }
+struct HGHinge { enum Status { case closed, fullyOpen }; let status: Status }
+struct HGHingeContext { let hinge: HGHinge? }
+extension View {
+    func toolbarVerticalBehavior(_ behavior: HGToolbarVerticalBehavior) -> some View { self }
+    func onHingeChange(perform: @escaping (Bool?, HGHingeContext) -> Void) -> some View { self }
 }

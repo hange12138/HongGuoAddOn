@@ -583,7 +583,7 @@ private struct DTVPlazaUpload: View {
         defer { working = nil }
         do {
             if p.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-                guard let m = try await p.loadTransferable(type: FCPickedMovie.self) else { throw DTVPlaza.Failure(errorDescription: "视频读不出来，换一段试试") }
+                guard let m = try await p.loadTransferable(type: HGPickedMovie.self) else { throw DTVPlaza.Failure(errorDescription: "视频读不出来，换一段试试") }
                 defer { try? FileManager.default.removeItem(at: m.url) }
                 ready = try await DTVPlaza.prepareVideo(m.url) { v in Task { @MainActor in if working != nil { working = ("正在处理视频…", v) } } }
             } else {

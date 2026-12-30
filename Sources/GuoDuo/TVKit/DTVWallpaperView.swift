@@ -107,7 +107,7 @@ final class DTVWallpaperModel {
                 // 多选时只把最后一个设为当前壁纸
                 let show = use && i == items.count - 1
                 if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-                    guard let m = try await item.loadTransferable(type: FCPickedMovie.self) else { throw DTVAerialError.refused }
+                    guard let m = try await item.loadTransferable(type: HGPickedMovie.self) else { throw DTVAerialError.refused }
                     defer { try? FileManager.default.removeItem(at: m.url) }
                     let ext = m.url.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
                     state = try await c.sendVideo(m.url, name: "手机视频 \(Self.stamp())\(items.count > 1 ? " \(i + 1)" : "").\(ext)", use: show, progress: report)
