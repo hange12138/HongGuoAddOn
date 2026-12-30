@@ -25,6 +25,7 @@ enum HostRegistration {
     }
 
     static func makeRootViewController() -> UIViewController {
+        HGPluginBootstrap.runOnce()
         let controller = JuDuoHostingController(rootView: HGRootView())
         controller.title = title
         return controller
@@ -83,6 +84,7 @@ enum HostRegistration {
         let selector = NSSelectorFromString("registerSettingsPage:")
         guard helper.responds(to: selector) else { return }
         let builder: @convention(block) () -> UIViewController = {
+            HGPluginBootstrap.runOnce()
             let controller = UIHostingController(rootView: JuDuoSettingsView())
             controller.title = "剧多设置"
             return controller
@@ -126,6 +128,7 @@ final class JuDuoHostingController: UIHostingController<HGRootView> {
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         if let frozen = HGOrientation.frozenMask { return frozen }
         if let manual = HGOrientation.manualMask { return manual }
+        if UIDevice.current.userInterfaceIdiom == .pad { return .all }
         return [.portrait, .landscapeLeft, .landscapeRight]
     }
 

@@ -43,8 +43,8 @@ GitHub Actions（macos-26-intel 池）推送 main 自动构建，产物
 
 ## 导入
 
-LiveContainer 设置 → 插件管理 → 右上角 +，选择
-`HongGuoAddOn.framework`，重启宿主。桌面出现「剧多」图标
+LiveContainer 设置 → 插件管理 → 右上角 +，选择 Actions
+artifact 解压出的 `HongGuoAddOn.framework`，重启宿主。桌面出现「剧多」图标
 （官方 LiveContainer 为底部 tab），插件管理里点行进设置。
 
 ## 许可证

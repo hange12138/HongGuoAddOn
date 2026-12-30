@@ -1518,10 +1518,10 @@ struct HGPlayerScreen: View {
         for n in 0..<tries {
             if Task.isCancelled { break }
             if n > 0 { try? await Task.sleep(for: .seconds(3)) }
-            guard let info = try? await HGAPI.seriesInfo(sid) else { continue }
-            guard let album = info.album else { return native ?? [] }
-            guard let list = try? await HGAPI.seasons(sid, album: album).results else { continue }
-            let now = list.first { $0.series_id == sid }?.season ?? info.season ?? 0
+            // 插件版无 Rust 核心：seriesInfo 拿不到 album 时也照详情页用 album:nil 查季
+            let info = try? await HGAPI.seriesInfo(sid)
+            guard let list = try? await HGAPI.seasons(sid, album: info?.album).results else { continue }
+            let now = list.first { $0.series_id == sid }?.season ?? info?.season ?? 0
             guard list.count > 1, now > 0 else { return native ?? [] }
             return list.filter { $0.season > now && $0.series_id != sid }.sorted { $0.season < $1.season }
         }
