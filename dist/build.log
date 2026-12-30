@@ -2,7 +2,7 @@
 ==> hgcore.js 已校验（GuoDuo 8a07c67f6358736a5198db4f615782935f64857d）
 ==> 编译 Entry.m（constructor）
 ==> 收集 Swift 源码
-    共 98 个 Swift 文件
+    共 99 个 Swift 文件
 ==> 编译 Swift 源码并链接 framework 可执行文件
 Sources/GuoDuo/Core/HGImageCache.swift:56:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
  54 |         let k = key(url)
@@ -135,45 +135,45 @@ Sources/GuoDuo/Player/HGEpisodePlayer.swift:2:1: warning: add '@preconcurrency' 
    3 | import MediaPlayer
    4 | import Observation
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:805:13: warning: initialization of immutable value 'fit' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
- 803 |         // 矮屏（外屏横屏只有 ~466pt 高）：菜单栏整列放不下会顶出屏幕上沿 →
- 804 |         // 先把栏底的 56 让出来（栏往下移），还不够再整列等比缩小，保证返回键到「更多」全在屏内
- 805 |         let fit = railFit(backOnRail: backOnRail)
+Sources/GuoDuo/Player/HGPlayerScreen.swift:807:13: warning: initialization of immutable value 'fit' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+ 805 |         // 矮屏（外屏横屏只有 ~466pt 高）：菜单栏整列放不下会顶出屏幕上沿 →
+ 806 |         // 先把栏底的 56 让出来（栏往下移），还不够再整列等比缩小，保证返回键到「更多」全在屏内
+ 807 |         let fit = railFit(backOnRail: backOnRail)
      |             `- warning: initialization of immutable value 'fit' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
- 806 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
- 807 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
+ 808 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
+ 809 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:807:13: warning: initialization of immutable value 'push' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
- 805 |         let fit = railFit(backOnRail: backOnRail)
- 806 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
- 807 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
+Sources/GuoDuo/Player/HGPlayerScreen.swift:809:13: warning: initialization of immutable value 'push' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+ 807 |         let fit = railFit(backOnRail: backOnRail)
+ 808 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
+ 809 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
      |             `- warning: initialization of immutable value 'push' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
- 808 |         return ZStack(alignment: .bottom) {
- 809 |             VStack(spacing: 0) {
+ 810 |         return ZStack(alignment: .bottom) {
+ 811 |             VStack(spacing: 0) {
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:1190:123: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1188 |             if session.series.source == .hongguo {
-1189 |                 DYTikTokBarButton(icon: "heart.fill",
-1190 |                                   text: HGRailMemo.text("likes", stat?.likes.map { DDMedia.count($0 + (liked ? 1 : 0)) }) ?? "点赞",
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1192:123: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1190 |             if session.series.source == .hongguo {
+1191 |                 DYTikTokBarButton(icon: "heart.fill",
+1192 |                                   text: HGRailMemo.text("likes", stat?.likes.map { DDMedia.count($0 + (liked ? 1 : 0)) }) ?? "点赞",
      |                                                                                                                           `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1191 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
-1192 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
+1193 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
+1194 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:1193:104: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1191 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
-1192 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
-1193 |                                   text: HGRailMemo.text("comments", stat?.comments.map(DDMedia.count)) ?? "评论",
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1195:104: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1193 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
+1194 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
+1195 |                                   text: HGRailMemo.text("comments", stat?.comments.map(DDMedia.count)) ?? "评论",
      |                                                                                                        `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1194 |                                   tint: locked ? .white.opacity(0.45) : .white, id: "hg.rail.comments", name: "评论") {
-1195 |                     if locked { showCommentTip() } else { showComments = true }
+1196 |                                   tint: locked ? .white.opacity(0.45) : .white, id: "hg.rail.comments", name: "评论") {
+1197 |                     if locked { showCommentTip() } else { showComments = true }
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:1199:131: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1197 |             }
-1198 |             DYTikTokBarButton(icon: "star.fill",
-1199 |                               text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }) ?? "收藏",
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1201:131: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1199 |             }
+1200 |             DYTikTokBarButton(icon: "star.fill",
+1201 |                               text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }) ?? "收藏",
      |                                                                                                                                   `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1200 |                               tint: fav ? DDMedia.warning : .white, id: "hg.rail.favorite", name: "收藏") { library.toggleFavorite(session.series) }
-1201 |             DYTikTokBarButton(icon: "square.stack.fill", text: "第\(session.episode.number)集",
+1202 |                               tint: fav ? DDMedia.warning : .white, id: "hg.rail.favorite", name: "收藏") { library.toggleFavorite(session.series) }
+1203 |             DYTikTokBarButton(icon: "square.stack.fill", text: "第\(session.episode.number)集",
 
 Sources/GuoDuo/TVKit/DTVPlazaView.swift:418:17: warning: main actor-isolated property 'sending' can not be mutated from a nonisolated context
 232 |     @State private var loadError: String?
