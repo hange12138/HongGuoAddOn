@@ -51,7 +51,9 @@ enum HostRegistration {
         let builder: @convention(block) () -> UIViewController = {
             makeRootViewController()
         }
-        let iconData = HongGuoIcon.image(size: 512).pngData() as NSData?
+        // 图标用内嵌 PNG 数据（纯 Foundation 解码）：constructor 在
+        // UIKit 建立前执行，现场绘图会闪退，见 Icon.swift。
+        let iconData = HongGuoIcon.pngData as NSData?
         typealias RegisterFunction = @convention(c) (
             AnyClass, Selector, NSString, NSString, NSData?, AnyObject) -> Void
         let implementation = helper.method(for: selector)

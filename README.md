@@ -53,8 +53,10 @@ framework 总计 **约 1.5~2.5MB**（带 Rust 库则 +14MB 且要处理
   带 hgcore.js 的 framework 产物只作 Actions artifact 下载，
   不提交进公开仓库；分发该 framework 时整个插件按 GPL-3.0
   提供源码（即本仓库）。
-- 图标自备：`Sources/Icon.swift` 代码绘制（红底 + 白果 + 播放三角），
-  `Resources/icon.png` 是同一画法的静态导出，不含第三方素材。
+- 图标自备：512x512 PNG（红底 + 白果 + 播放三角）以 base64 内嵌在
+  `Sources/Icon.swift`，`Resources/icon.png` 是同一张图，不含第三方素材。
+  注册在 constructor 里、UIKit 建立前执行，只许 Foundation 解码内嵌
+  数据，禁止现场绘图（真机闪退即此因）。
 
 ## 构建
 
@@ -119,8 +121,9 @@ GitHub Actions（`.github/workflows/build.yml`）推送到 main 自动
 - **id 用反域名且永不改**：红果 `com.hongguo.addon`
   （与 framework 的 CFBundleIdentifier 一致）；改 id 等于
   换一个图标位置。
-- **图标自备 PNG 数据**：红果代码绘制 512x512 后转 PNG data
-  传入（`Sources/Icon.swift`），不依赖 bundle 资源路径。
+- **图标自备 PNG 数据**：红果内嵌 512x512 PNG 的 base64，注册时
+  Foundation 解码传入（`Sources/Icon.swift`），不依赖 bundle 资源路径、
+  不在 constructor 里绘图。
 - **页面生命周期归插件**：VC 被宿主保留期间，边缘回桌面再
   重开是同一个 VC。插件须在 `viewWillDisappear`（SwiftUI
   `onDisappear`）收尾（红果：停播放、存进度、释放音频会话），
@@ -169,7 +172,7 @@ HongGuoAddOn/
     ├── Store.swift            前缀隔离存储 + 续播记录
     ├── CencDecryptor.swift    CENC 整集解密（自写）
     ├── EpisodePreparer.swift  选档/下载/解密/缓存
-    ├── Icon.swift             图标代码绘制
+    ├── Icon.swift             图标 PNG 内嵌数据
     └── Views/
         ├── HomeView.swift     发现/分类/搜索/继续观看
         ├── DetailView.swift   剧集列表/继续观看
