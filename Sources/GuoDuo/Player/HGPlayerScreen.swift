@@ -809,14 +809,7 @@ struct HGPlayerScreen: View {
         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
         return ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    if !backOnRail { backButton }
-                    Spacer()
-                    if let notice = session.danmakuNotice, danmakuOn {
-                        Text(notice).font(.caption2).foregroundStyle(DDMedia.onMediaSecondary).ddMediaLabelShadow()
-                    }
-                }
-                .padding(.horizontal, DDMedia.chromeSidePadding).padding(.top, safeTop)
+                topBar(ep)
                 Spacer()
             }
             // DouDuo TikTok 概念版：剧名 + 底部一排撑到胶囊左边（只给胶囊让位：胶囊外沿 + 8 缝），
@@ -829,7 +822,7 @@ struct HGPlayerScreen: View {
             .padding(.leading, capsuleLeft ? HGNavPlacement.reserve(left: true) : DDMedia.chromeSidePadding)
             .padding(.trailing, capsuleLeft ? DDMedia.chromeSidePadding : HGNavPlacement.reserve(left: false))
             .padding(.leading, islandDodge.leading)
-            .padding(.bottom, max(safeBottom - 12, 12))
+            .padding(.bottom, max(safeBottom - 12, 12) + (feed != nil ? 49 : 0))
             // 「更多」开着：点菜单以外任何地方都收起（这一下只收菜单，不传给视频）
             if navMoreOpen {
                 Color.clear
@@ -841,8 +834,18 @@ struct HGPlayerScreen: View {
                     })
                     .accessibilityIdentifier("hg.nav.more.dismiss")
             }
-            // 胶囊：所有页面同一个固定位置
+            // 胶囊：所有页面同一个固定位置（「更多」已移到右上角竖三点，胶囊只剩标签）
             navCapsule
+            // 右上角竖三点菜单面板
+            if navMoreOpen {
+                HGNavMorePanel(items: navMoreItems, title: session.title, sub: navSub, plain: true) { closeMore() }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(.trailing, DDMedia.chromeSidePadding)
+                    .padding(.top, max(safeTop - 9, 12) + 48)
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.6, anchor: .topTrailing).combined(with: .opacity),
+                        removal: .scale(scale: 0.8, anchor: .topTrailing).combined(with: .opacity)))
+            }
         }
         .foregroundStyle(.white)
         .animation(.easeOut(duration: 0.15), value: showInfo)
@@ -957,6 +960,41 @@ struct HGPlayerScreen: View {
     private var isLandscapeWindow: Bool {
         guard let w = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.bounds.size else { return false }
         return w.width > w.height
+    }
+
+    /// 顶部栏：播放页左上返回 + 第几集；刷剧 / 播放页右上竖三点菜单
+    /// （刷剧页与顶部频道「推荐」同一行：频道行高 44、顶距 safeTop - 9，这里照齐）
+    private func topBar(_ ep: HGEpisode) -> some View {
+        HStack(spacing: 10) {
+            if feed == nil {
+                backButton
+                Text("第 \(ep.number) 集")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    .ddMediaLabelShadow()
+                    .accessibilityIdentifier("hg.player.episodeLabel")
+            }
+            Spacer()
+            if let notice = session.danmakuNotice, danmakuOn {
+                Text(notice).font(.caption2).foregroundStyle(DDMedia.onMediaSecondary).ddMediaLabelShadow()
+            }
+            Button {
+                withAnimation(navMoreOpen ? .easeIn(duration: 0.16) : .spring(response: 0.34, dampingFraction: 0.55)) {
+                    navMoreOpen.toggle()
+                }
+            } label: {
+                Image(systemName: "ellipsis.vertical")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+                    .ddMediaGlassCircle()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("更多")
+            .accessibilityIdentifier("hg.player.more")
+        }
+        .padding(.horizontal, DDMedia.chromeSidePadding)
+        .padding(.top, max(safeTop - 9, 12))
     }
 
     @ViewBuilder private var backButton: some View {
@@ -1166,8 +1204,9 @@ struct HGPlayerScreen: View {
     }
 
     private var navCapsule: some View {
-        HGNavCapsule(entries: navEntries, moreItems: navMoreItems, moreOpen: $navMoreOpen,
-                     title: session.title, sub: navSub, onLeft: capsuleLeft,
+        HGNavCapsule(entries: navEntries, moreItems: [], moreOpen: .constant(false),
+                     title: session.title, sub: nil, onLeft: capsuleLeft,
+                     showMore: false,
                      progress: { [session] in session.duration > 0 ? session.position / session.duration : 0 },
                      seeking: seeking)
             .overlay(alignment: .topLeading) {
@@ -1177,7 +1216,7 @@ struct HGPlayerScreen: View {
                         .offset(x: -10, y: -40)
                 }
             }
-            .modifier(HGNavPlaced(onLeft: capsuleLeft))
+            .modifier(HGNavPlaced(onLeft: capsuleLeft, extraBottom: feed != nil ? 49 : 0))
     }
 
     /// 底部 TikTok 一排：点赞 / 评论 / 收藏 / 选集

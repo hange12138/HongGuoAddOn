@@ -430,6 +430,7 @@ struct HGFeedView: View {
                 // 整层忽略了安全区，outer 量到的 top 恒为 0：Duo 窗口本身从时钟下方开始所以没事，
                 // 直板机（灵动岛 / 刘海）会顶到状态栏上 → 非 Duo 读窗口真实顶部安全区
                 .padding(.top, max(DYDuoMetrics.isDuoHardware ? outer.safeAreaInsets.top : DYDuoMetrics.windowSafeTop, 12) - 9)
+                .padding(.trailing, 52)
                 .opacity(Double(railMorph))
                 .offset(y: (1 - railMorph) * -12)
               }
@@ -444,8 +445,8 @@ struct HGFeedView: View {
         }
         .ignoresSafeArea()
         .toolbarVisibility(.hidden, for: .navigationBar)
-        // 推荐页不要主菜单（竖屏半折叠下半屏是触控板，系统标签栏会盖在上面）
-        .toolbarVisibility(.hidden, for: .tabBar)
+        // 刷剧页也显示宿主 LC tab 栏（只有视频播放页隐藏）；底部胶囊 / 信息已抬高避开
+        .toolbarVisibility(.visible, for: .tabBar)
         .onChange(of: current) { _, id in focus(id) }
         .onChange(of: qualityRaw) { _, _ in warm?.stop(); warm = nil; warmID = nil }
         // 列表从空到有（切到还没备好的那种画幅、等它下完）：落到第一部

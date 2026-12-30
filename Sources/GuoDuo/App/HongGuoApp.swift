@@ -183,13 +183,12 @@ struct HGRootView: View {
                             // 推荐页横屏不显示主菜单胶囊（视频右侧是点赞那排 + 返回键）
                             .environment(\.hgSideRail, sideRail && t != .feed)
                             .environment(\.hgFeedFront, tab == .feed)
-                            .toolbarBackgroundVisibility(t == .feed ? .hidden : .automatic, for: .tabBar)
+                            .toolbarBackgroundVisibility(.automatic, for: .tabBar)
                             .toolbarColorScheme(t == .feed || (t == .discover && homeStyle == HGHomeStyle.shelf.rawValue) ? .dark : nil, for: .tabBar)
-                            // 推荐页横竖屏都不显示主菜单；靠视频上的返回键回发现
                             // 插件版：果多内层标签栏由宿主容器在 UIKit 层隐藏，
-                            // 这里控制的是宿主 LC 的 tab 栏——主页 / 详情等普通页显示，
-                            // 推荐刷剧（播放形态）隐藏
-                            .toolbarVisibility(t == .feed ? .hidden : .visible, for: .tabBar)
+                            // 这里控制的是宿主 LC 的 tab 栏——主页 / 详情 / 刷剧都显示，
+                            // 只有视频播放页（fullScreenCover 自带隐藏）不显示
+                            .toolbarVisibility(.visible, for: .tabBar)
                             // 胶囊让出位置：用安全区（各页按可见宽度排版，列数自适应）
                             .safeAreaPadding(.trailing, sideRail && t != .feed ? reserve : 0)
                     }
@@ -204,8 +203,8 @@ struct HGRootView: View {
                 }
             }
             .background(HGTabBarProbe().allowsHitTesting(false))
-            // 宿主 LC tab 栏：普通页显示、推荐页隐藏（播放页全屏盖住并自带隐藏）
-            .toolbarVisibility(tab == .feed ? .hidden : .visible, for: .tabBar)
+            // 宿主 LC tab 栏：普通页和刷剧页都显示（播放页全屏盖住并自带隐藏）
+            .toolbarVisibility(.visible, for: .tabBar)
             // 系统会把上次选中的标签恢复回来（DouDuo 也踩过）：冷启动固定回发现页
             .task {
                 #if DEBUG

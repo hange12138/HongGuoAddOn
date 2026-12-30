@@ -456,6 +456,21 @@ struct HGNavCapsule: View {
 
     /// 「更多」玻璃对话框：三列图标格，尖角指向「更多」那格
     private var panel: some View {
+        HGNavMorePanel(items: moreItems, title: title, sub: sub, onLeft: onLeft) { set(false) }
+    }
+}
+
+/// 「更多」菜单面板：胶囊气泡和右上角竖三点共用同一份内容
+struct HGNavMorePanel: View {
+    let items: [HGNavMoreItem]
+    var title: String = "更多"
+    var sub: HGNavSub? = nil
+    var onLeft = false
+    /// true = 右上角菜单：普通圆角玻璃，不带气泡尖角
+    var plain = false
+    let onClose: () -> Void
+
+    var body: some View {
         let columns = Array(repeating: GridItem(.fixed(HGNavMetrics.moreTile), spacing: 6), count: 3)
         return VStack(alignment: .trailing, spacing: 10) {
             HStack {
@@ -474,7 +489,7 @@ struct HGNavCapsule: View {
                     Text(title).font(.headline).foregroundStyle(.white).lineLimit(1)
                 }
                 Spacer()
-                Button { set(false) } label: {
+                Button { onClose() } label: {
                     Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
                         .foregroundStyle(DDMedia.onMediaSecondary)
                         .frame(width: 30, height: 30).contentShape(Circle())
@@ -500,7 +515,7 @@ struct HGNavCapsule: View {
                         .accessibilityIdentifier("hg.more.sub")
                     } else {
                         LazyVGrid(columns: columns, spacing: 8) {
-                            ForEach(moreItems) { item in tile(item) }
+                            ForEach(items) { item in tile(item) }
                         }
                     }
                 }
@@ -508,11 +523,15 @@ struct HGNavCapsule: View {
             }
         }
         .padding(14)
-        .padding(onLeft ? .leading : .trailing, HGNavMetrics.bubbleTail)
-        .frame(width: HGNavMetrics.moreTile * 3 + 6 * 2 + 28 + HGNavMetrics.bubbleTail)
-        .hgTintedGlass(Color.black.opacity(0.6),
-                       in: DYSpeechBubble(radius: 26, tail: HGNavMetrics.bubbleTail,
-                                          tailBottom: HGNavMetrics.bubbleTailBottom, tailOnLeading: onLeft))
+        .padding(plain ? .trailing : (onLeft ? .leading : .trailing), plain ? 0 : HGNavMetrics.bubbleTail)
+        .frame(width: HGNavMetrics.moreTile * 3 + 6 * 2 + 28 + (plain ? 0 : HGNavMetrics.bubbleTail))
+        .background {
+            if plain {
+                RoundedRectangle(cornerRadius: 26).fill(Color.black.opacity(0.6))
+                    .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5))
+            }
+        }
+        .modifier(HGNavPanelGlass(plain: plain, onLeft: onLeft))
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("hg.nav.morePanel")
@@ -522,7 +541,7 @@ struct HGNavCapsule: View {
         let on = item.isOn == true
         let accent = HGTheme.accent
         return Button {
-            if item.closes { set(false) }
+            if item.closes { onClose() }
             item.action()
         } label: {
             VStack(spacing: 6) {
@@ -544,6 +563,22 @@ struct HGNavCapsule: View {
         .accessibilityLabel(item.title)
         .accessibilityValue(item.isOn.map { $0 ? "开" : "关" } ?? "")
         .accessibilityIdentifier(item.id)
+    }
+}
+
+
+/// 面板玻璃底：气泡版用尖角形状，右上角版已在 background 画圆角底，这里只补材质
+private struct HGNavPanelGlass: ViewModifier {
+    let plain: Bool
+    let onLeft: Bool
+    func body(content: Content) -> some View {
+        if plain {
+            content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26))
+        } else {
+            content.hgTintedGlass(Color.black.opacity(0.6),
+                                  in: DYSpeechBubble(radius: 26, tail: HGNavMetrics.bubbleTail,
+                                                     tailBottom: HGNavMetrics.bubbleTailBottom, tailOnLeading: onLeft))
+        }
     }
 }
 
