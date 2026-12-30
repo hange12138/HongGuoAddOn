@@ -221,40 +221,11 @@ Sources/GuoDuo/UI/HGTabletop.swift:222:107: warning: backward matching of the un
 223 |                     HGEpisodeGrid(episodes: d.episodes, current: p?.episodeIndex, watched: HGLibrary.shared.watchedEpisodes(s.id)) { play(s, d, $0, resume: $0 == p?.episodeIndex) }
 224 |                 } else if let detailError {
 
-Sources/HostRegistration.swift:28:27: error: call to main actor-isolated static method 'runOnce()' in a synchronous nonisolated context [#ActorIsolatedCall]
- 25 |     }
- 26 | 
- 27 |     static func makeRootViewController() -> UIViewController {
-    |                 `- note: add '@MainActor' to make static method 'makeRootViewController()' part of global actor 'MainActor'
- 28 |         HGPluginBootstrap.runOnce()
-    |                           `- error: call to main actor-isolated static method 'runOnce()' in a synchronous nonisolated context [#ActorIsolatedCall]
- 29 |         let controller = JuDuoHostingController(rootView: HGRootView())
- 30 |         controller.title = title
-
-Sources/GuoDuo/App/HongGuoApp.swift:10:17: note: calls to static method 'runOnce()' from outside of its actor context are implicitly asynchronous
-  8 | enum HGPluginBootstrap {
-  9 |     private static var done = false
- 10 |     static func runOnce() {
-    |                 `- note: calls to static method 'runOnce()' from outside of its actor context are implicitly asynchronous
- 11 |         guard !done else { return }
- 12 |         done = true
-
-Sources/HostRegistration.swift:87:31: error: call to main actor-isolated static method 'runOnce()' in a synchronous nonisolated context [#ActorIsolatedCall]
- 85 |         guard helper.responds(to: selector) else { return }
- 86 |         let builder: @convention(block) () -> UIViewController = {
- 87 |             HGPluginBootstrap.runOnce()
-    |                               `- error: call to main actor-isolated static method 'runOnce()' in a synchronous nonisolated context [#ActorIsolatedCall]
- 88 |             let controller = UIHostingController(rootView: JuDuoSettingsView())
- 89 |             controller.title = "剧多设置"
-
-Sources/GuoDuo/App/HongGuoApp.swift:10:17: note: calls to static method 'runOnce()' from outside of its actor context are implicitly asynchronous
-  8 | enum HGPluginBootstrap {
-  9 |     private static var done = false
- 10 |     static func runOnce() {
-    |                 `- note: calls to static method 'runOnce()' from outside of its actor context are implicitly asynchronous
- 11 |         guard !done else { return }
- 12 |         done = true
-
-[#ActorIsolatedCall]: <https://docs.swift.org/compiler/documentation/diagnostics/actor-isolated-call>
 [#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
 [#TrailingClosureMatching]: <https://docs.swift.org/compiler/documentation/diagnostics/trailing-closure-matching>
+clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]
+==> 组装 bundle 资源
+==> 完成: build/HongGuoAddOn.framework
+ 27M	build/HongGuoAddOn.framework
+build/HongGuoAddOn.framework/HongGuoAddOn: Mach-O 64-bit dynamically linked shared library arm64
+导入：LiveContainer 设置 → 插件管理 → 右上角 + → 选择 HongGuoAddOn.framework，重启宿主后生效。
