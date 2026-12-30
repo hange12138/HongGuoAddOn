@@ -463,7 +463,7 @@ struct HomeView: View {
                                         .font(.footnote)
                                         .foregroundColor(.white)
                                         .frame(width: 34, height: 34)
-                                        .background(.ultraThinMaterial, in: Circle())
+                                        .background(Color.black.opacity(0.5), in: Circle())
                                         .overlay(Circle().strokeBorder(
                                             Color.white.opacity(0.35), lineWidth: 1))
                                         .frame(maxWidth: .infinity, maxHeight: .infinity)

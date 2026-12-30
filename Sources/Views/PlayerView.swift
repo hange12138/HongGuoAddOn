@@ -394,7 +394,7 @@ struct PlayerView: View {
                     .foregroundColor(.white)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
-                    .glassBar(cornerRadius: 22)
+                    .darkCapsule(cornerRadius: 22)
                     .allowsHitTesting(false)
                     .transition(.opacity.combined(with: .scale(scale: 0.92)))
             }
@@ -609,7 +609,7 @@ struct PlayerView: View {
             .foregroundColor(.white)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .glassBar(cornerRadius: 16)
+            .darkCapsule(cornerRadius: 16)
             .padding(.top, isFullscreen ? 16 : 8)
             .allowsHitTesting(false)
         }
@@ -778,7 +778,14 @@ struct PlayerView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .glassBar()
+        // GuoDuo 式半透明深色渐变：盖在视频上不做实时模糊，省电。
+        .background(
+            LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.72)],
+                           startPoint: .top, endPoint: .bottom),
+            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
         .padding(.horizontal, 12)
         .padding(.bottom, isFullscreen ? 16 : 10)
     }

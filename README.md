@@ -3,7 +3,8 @@
 LiveContainer UIAddOns framework 插件：Netflix 式首页（大图推荐 +
 分类海报行）、搜索、剧集列表、点播（竖滑切集 + 下一集预加载 +
 控件自动隐藏）、横屏全屏、本地续播、弹幕、评论（只看）。
-浮层 UI 用系统材质玻璃感（ultraThinMaterial + 高光描边）。
+浮层 UI：静态小面积用系统材质玻璃（ultraThinMaterial + 高光描边），
+播放控件盖在视频上用半透明深色不做实时模糊，省电为主。
 **无登录**、无电视联动、无主题切换、不连作者服务器。
 
 状态：已编译成功并在官方 LiveContainer 真机跑通（tab 入口）；
