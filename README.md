@@ -42,16 +42,17 @@ framework 总计 **约 1.5~2.5MB**（带 Rust 库则 +14MB 且要处理
 
 ## 许可证与交付说明
 
+- 本插件以 **GPL-3.0** 发布，许可证全文见仓库根目录 `LICENSE`。
 - 本目录 Swift/ObjC 代码为自写，只借 GuoDuo 的机制与接口形状
   （HG.* 方法签名、Native 桥约定、数据字段），没有拷贝其源码。
-- `hgcore.js` 是 GuoDuo 的文件，**GPL-3.0**。本仓库公开源码，
+- `hgcore.js` 来自 GuoDuo（https://github.com/81199000/GuoDuo，
+  路径 `HongGuo/Resources/hgcore.js`），**GPL-3.0**。本仓库公开源码，
   但 `hgcore.js` **不进仓库**（`.gitignore` 已忽略）：本地构建前
-  手动从 https://github.com/81199000/GuoDuo 取
-  `HongGuo/Resources/hgcore.js` 放到 `Resources/hgcore.js`；
+  手动从 GuoDuo 取该文件放到 `Resources/hgcore.js`；
   GitHub Actions 构建时 CI 现场从 GuoDuo 取，不提交。
-  许可证影响：带 hgcore.js 的 framework 产物只作 Actions
-  artifact 供自用下载，不提交进公开仓库分发；若要分发该
-  framework，整个插件须按 GPL-3.0 开源。
+  带 hgcore.js 的 framework 产物只作 Actions artifact 下载，
+  不提交进公开仓库；分发该 framework 时整个插件按 GPL-3.0
+  提供源码（即本仓库）。
 - 图标自备：`Sources/Icon.swift` 代码绘制（红底 + 白果 + 播放三角），
   `Resources/icon.png` 是同一画法的静态导出，不含第三方素材。
 
