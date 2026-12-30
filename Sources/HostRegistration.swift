@@ -94,14 +94,17 @@ enum HostRegistration {
         NSLog("[HongGuoAddOn] 已注册 tab 入口（红果，%@）", pageID)
     }
 
-    // 设置页入口（兜底）：宿主按 framework 文件名派生 identifier
-    // （external.HongGuoAddOn.framework），插件管理页里点插件行进入。
+    // 设置页入口：宿主按 framework 文件名派生 identifier
+    // （external.HongGuoAddOn.framework），插件管理页里点插件行进入
+    // 插件自己的设置页（外观/弹幕/播放/数据/关于），不再给根页面。
     private static func registerSettingsPage() {
         guard let helper = NSClassFromString("LCUITweakHelper") else { return }
         let selector = NSSelectorFromString("registerSettingsPage:")
         guard helper.responds(to: selector) else { return }
         let builder: @convention(block) () -> UIViewController = {
-            makeRootViewController()
+            let controller = UIHostingController(rootView: SettingsView())
+            controller.title = "红果设置"
+            return controller
         }
         typealias RegisterFunction = @convention(c) (AnyClass, Selector, AnyObject) -> Void
         let implementation = helper.method(for: selector)

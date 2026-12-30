@@ -22,6 +22,11 @@ final class PlayerController: ObservableObject {
     @Published var danmakuEnabled: Bool {
         didSet { HongGuoStore.danmakuEnabled = danmakuEnabled }
     }
+    /// 当前倍速（默认读设置，播放页改了写回设置，切集保持）。
+    @Published var rate: Double
+    /// 当前清晰度（默认读设置，播放页临时切只影响本次播放，
+    /// 不写回默认；预加载与切集沿用当前档）。
+    @Published var quality: HongGuoQuality
 
     private var prepareTask: Task<Void, Never>?
     private var prepareVID: String?
@@ -35,11 +40,16 @@ final class PlayerController: ObservableObject {
     private var audioSessionActive = false
     private var lastSavedAt = Date.distantPast
     private var stopped = false
+    /// 是否 start 过。刷剧页下一屏只预加载不 start，靠它区分
+    /// 「预备中」和「播放中」，避免预加载与本集 prepare 抢同一 vid。
+    private var hasStarted = false
 
     init(request: PlayerRequest) {
         self.request = request
         self.index = min(max(request.startIndex, 0), max(request.episodes.count - 1, 0))
         self.danmakuEnabled = HongGuoStore.danmakuEnabled
+        self.rate = HongGuoStore.rate
+        self.quality = HongGuoStore.quality
         player.automaticallyWaitsToMinimizeStalling = true
     }
 
@@ -54,6 +64,7 @@ final class PlayerController: ObservableObject {
     // MARK: - 生命周期
 
     func start() {
+        hasStarted = true
         installObservers()
         if stopped {
             // 宿主保留页面 VC：边缘回桌面后从卡片/图标重开，同一个
@@ -68,7 +79,11 @@ final class PlayerController: ObservableObject {
 
     /// 页面消失 / 划卡关闭时调用：停播放、存进度、释放音频会话。
     func stop() {
-        guard !stopped else { return }
+        guard !stopped else {
+            // stop 之后登记的预加载（刷剧页下一屏预备）也要能取消。
+            for task in preloadTasks.values { task.cancel() }
+            return
+        }
         stopped = true
         saveProgress(force: true)
         prepareTask?.cancel()
@@ -78,13 +93,19 @@ final class PlayerController: ObservableObject {
         danmakuTask?.cancel()
         player.pause()
         isPlaying = false
+        NowPlayingCenter.clear(ifOwner: self)
         player.replaceCurrentItem(with: nil)
         removeObservers()
         deactivateAudioSession()
     }
 
-    /// 切后台：暂停并存进度，回来由用户手动继续（不自动出声）。
+    /// 切后台：默认暂停并存进度；听书模式开着则继续出声
+    /// （依赖宿主后台音频模式），只存进度。
     func pauseForBackground() {
+        if HongGuoStore.backgroundPlayEnabled {
+            saveProgress(force: true)
+            return
+        }
         guard isPlaying else { return }
         player.pause()
         isPlaying = false
@@ -134,7 +155,7 @@ final class PlayerController: ObservableObject {
             for task in settling { await task.value }
             guard let self, !Task.isCancelled else { return }
             do {
-                let prepared = try await EpisodePreparer.prepare(vid: episode.vid) { value in
+                let prepared = try await EpisodePreparer.prepare(vid: episode.vid, quality: quality) { value in
                     Task { @MainActor [weak self] in
                         guard let self, case .loading = self.phase else { return }
                         self.phase = .loading(progress: value)
@@ -175,8 +196,28 @@ final class PlayerController: ObservableObject {
         } else {
             activateAudioSession()
             player.play()
+            player.rate = Float(rate)
             isPlaying = true
         }
+        NowPlayingCenter.publish(controller: self)
+    }
+
+    /// 改倍速：立即生效并写回默认（对齐 GuoDuo）。
+    func setRate(_ newRate: Double) {
+        rate = newRate
+        HongGuoStore.rate = newRate
+        if isPlaying {
+            player.rate = Float(newRate)
+        }
+        NowPlayingCenter.publish(controller: self)
+    }
+
+    /// 临时切清晰度：原集原进度重新取源（加密档要整集下载，
+    /// 会等一会儿；已缓存过该档则秒开）。
+    func setQuality(_ newQuality: HongGuoQuality) {
+        guard newQuality != quality else { return }
+        quality = newQuality
+        load(index: index, startAt: currentTime)
     }
 
     func seek(to seconds: Double) {
@@ -185,6 +226,7 @@ final class PlayerController: ObservableObject {
         currentTime = target
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600),
                     toleranceBefore: .zero, toleranceAfter: .zero)
+        NowPlayingCenter.publish(controller: self)
     }
 
     // MARK: - 内部
@@ -218,7 +260,9 @@ final class PlayerController: ObservableObject {
                 self.seek(to: startAt)
             }
             self.player.play()
+            self.player.rate = Float(self.rate)
             self.isPlaying = true
+            NowPlayingCenter.publish(controller: self)
             self.saveProgress(force: true)
             // 本集已开播，后台预加载下一集：加密集提前下载解密进
             // 缓存，切集秒开；未加密流播只多一次取源，不落缓存。
@@ -229,12 +273,23 @@ final class PlayerController: ObservableObject {
     /// 预加载下一集。失败静默（真切过去时 prepare 会再试并报错）；
     /// 已有同 vid 任务在跑/收尾就不重复发起。
     private func preloadNextEpisode() {
-        guard hasNext, !stopped else { return }
-        let next = request.episodes[index + 1]
-        guard preloadTasks[next.vid] == nil else { return }
-        let vid = next.vid
+        guard HongGuoStore.preloadEnabled, hasNext, !stopped else { return }
+        preload(vid: request.episodes[index + 1].vid)
+    }
+
+    /// 只预备当前集、不播放：刷剧页给下一屏用。走同一份
+    /// preloadTasks 登记，之后 start → load 会先等它收尾再
+    /// prepare（命中缓存秒开），绝不与它并发抢同一 vid。
+    /// 播放中/加载中调用直接忽略，防止和本集 prepare 竞态。
+    func preloadCurrentEpisode() {
+        guard HongGuoStore.preloadEnabled, !hasStarted || stopped, let episode else { return }
+        preload(vid: episode.vid)
+    }
+
+    private func preload(vid: String) {
+        guard preloadTasks[vid] == nil else { return }
         preloadTasks[vid] = Task(priority: .utility) { [weak self] in
-            _ = try? await EpisodePreparer.prepare(vid: vid) { _ in }
+            _ = try? await EpisodePreparer.prepare(vid: vid, quality: quality) { _ in }
             self?.clearPreload(vid: vid)
         }
     }
@@ -343,15 +398,24 @@ final class PlayerController: ObservableObject {
     }
 }
 
+/// 播放页（GuoDuo / 抖音式布局）：全屏黑底视频，底部深色渐变
+/// scrim 上左下信息区（剧名 + 集数）、右侧竖排按钮（点赞/收藏/
+/// 评论/选集）、最底进度行（播放/进度/时间/弹幕/全屏）。
+/// 视频上不做实时模糊，控件全是半透明深色，省电；选集/评论
+/// sheet 是系统 chrome，跟随深浅色。
+/// 手势（竖滑切集跟手、双击暂停、单击显隐、自动隐藏）与原版
+/// 一致：手势层在视频之上、控件之下，控件 overlay 只占自身
+/// 区域，scrim 与信息区不拦截触摸。
 struct PlayerView: View {
     let request: PlayerRequest
 
     @StateObject private var controller: PlayerController
     @State private var controlsVisible = true
-    @State private var showComments = false
+    @State private var sheet: PlayerSheet?
     @State private var isFullscreen = false
     @State private var scrubbing = false
-    @State private var scrubValue: Double = 0
+    @State private var liked: Bool
+    @State private var favorited: Bool
     /// 竖滑跟手位移（已阻尼），只作用于视频/弹幕层。
     @State private var dragOffset: CGFloat = 0
     /// 切集滑出动画进行中，忽略新手势，避免连滑串集。
@@ -367,27 +431,20 @@ struct PlayerView: View {
     init(request: PlayerRequest) {
         self.request = request
         _controller = StateObject(wrappedValue: PlayerController(request: request))
+        _liked = State(initialValue: ReactionStore.isLiked(seriesID: request.seriesID))
+        _favorited = State(initialValue: ReactionStore.isFavorited(seriesID: request.seriesID))
     }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            PlayerSurface(player: controller.player)
-                .ignoresSafeArea(edges: isFullscreen ? .all : [])
+            PlayerStage(controller: controller, fullscreen: isFullscreen)
                 .offset(y: dragOffset)
-            if controller.danmakuEnabled {
-                DanmakuOverlay(items: controller.danmaku,
-                               currentTime: controller.currentTime,
-                               isPlaying: controller.isPlaying,
-                               resetKey: controller.episode?.vid ?? "")
-                    .padding(.top, isFullscreen ? 24 : 8)
-                    .offset(y: dragOffset)
-            }
-            // 手势层在视频/弹幕之上、控件之下。控件条是 overlay
-            // 底部条，只占自身区域：条外触摸全落到手势层，条内
+            // 手势层在视频/弹幕之上、控件之下。控件是 overlay
+            // 底部区，只占自身区域：区外触摸全落到手势层，区内
             // 按钮/进度条优先，不再有全屏层拦截竖滑。
             gestureLayer
-            statusLayer
+            PlayerStatusLayer(controller: controller)
             if let toastText {
                 Text(toastText)
                     .font(.headline)
@@ -402,11 +459,11 @@ struct PlayerView: View {
         .overlay(alignment: .top) { dragHint }
         .overlay(alignment: .bottom) {
             if controlsVisible {
-                controlsBar
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                bottomControls
+                    .transition(.opacity)
             }
         }
-        .navigationTitle("\(request.title) · 第\(controller.episode?.number ?? 0)集")
+        .navigationTitle(request.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(isFullscreen ? .hidden : .visible, for: .navigationBar)
         .statusBarHidden(isFullscreen)
@@ -430,7 +487,7 @@ struct PlayerView: View {
             }
         }
         .onChange(of: controller.index) { _ in
-            // 上滑/下滑/按钮/自动下一集统一走这里提示集数。
+            // 上滑/下滑/选集/自动下一集统一走这里提示集数。
             showEpisodeToast()
         }
         .onChange(of: controller.isPlaying) { playing in
@@ -441,19 +498,147 @@ struct PlayerView: View {
                 hideControlsWork?.cancel()
             }
         }
-        .onChange(of: showComments) { open in
-            if open {
+        .onChange(of: sheet) { open in
+            if open != nil {
                 hideControlsWork?.cancel()
             } else {
                 scheduleControlsAutoHide()
             }
         }
-        .sheet(isPresented: $showComments) {
-            if let episode = controller.episode {
-                CommentsView(seriesID: request.seriesID, vid: episode.vid,
-                             episodeNumber: episode.number)
+        .sheet(item: $sheet) { item in
+            switch item {
+            case .comments(let vid, let number):
+                CommentsView(seriesID: request.seriesID, vid: vid,
+                             episodeNumber: number)
+            case .episodes:
+                EpisodePickerSheet(title: request.title,
+                                   episodes: request.episodes,
+                                   currentIndex: controller.index) { index in
+                    controller.load(index: index, startAt: 0)
+                }
             }
         }
+    }
+
+    // MARK: - 底部控件区（信息区 + 右侧按钮 + 进度行）
+
+    private var bottomControls: some View {
+        ZStack(alignment: .bottom) {
+            PlayerBottomScrim()
+            VStack(spacing: 10) {
+                HStack(alignment: .bottom, spacing: 12) {
+                    PlayerInfoBlock(episodeText: episodeText) {
+                        Text(request.title)
+                            .lineLimit(2)
+                    }
+                    .allowsHitTesting(false)
+                    PlayerActionRail(
+                        seriesID: request.seriesID,
+                        liked: $liked,
+                        favorited: $favorited,
+                        onComment: {
+                            if let episode = controller.episode {
+                                sheet = .comments(vid: episode.vid,
+                                                  number: episode.number)
+                            }
+                        },
+                        onEpisodes: { sheet = .episodes })
+                }
+                progressRow
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, isFullscreen ? 18 : 10)
+        }
+    }
+
+    private var episodeText: String {
+        let number = controller.episode?.number ?? 0
+        return "第\(number)集 · 共\(request.episodes.count)集"
+    }
+
+    private var progressRow: some View {
+        HStack(spacing: 10) {
+            Button {
+                controller.togglePlay()
+                scheduleControlsAutoHide()
+            } label: {
+                Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.title3)
+                    .frame(width: 30, height: 30)
+            }
+
+            ScrubBar(controller: controller) { editing in
+                scrubbing = editing
+                if editing {
+                    hideControlsWork?.cancel()
+                } else {
+                    scheduleControlsAutoHide()
+                }
+            }
+
+            Menu {
+                ForEach(HongGuoRate.all, id: \.self) { value in
+                    Button {
+                        controller.setRate(value)
+                        scheduleControlsAutoHide()
+                    } label: {
+                        if value == controller.rate {
+                            Label(HongGuoRate.title(value),
+                                  systemImage: "checkmark")
+                        } else {
+                            Text(HongGuoRate.title(value))
+                        }
+                    }
+                }
+            } label: {
+                Text(HongGuoRate.title(controller.rate))
+                    .font(.caption.bold())
+                    .frame(minWidth: 34, minHeight: 30)
+            }
+
+            Menu {
+                ForEach(HongGuoQuality.allCases) { value in
+                    Button {
+                        controller.setQuality(value)
+                        scheduleControlsAutoHide()
+                    } label: {
+                        if value == controller.quality {
+                            Label(value.title, systemImage: "checkmark")
+                        } else {
+                            Text(value.title)
+                        }
+                    }
+                }
+            } label: {
+                Text(controller.quality.title)
+                    .font(.caption.bold())
+                    .frame(minWidth: 38, minHeight: 30)
+            }
+
+            Button {
+                controller.danmakuEnabled.toggle()
+                scheduleControlsAutoHide()
+            } label: {
+                Text("弹")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(controller.danmakuEnabled
+                                ? Color.accentColor : Color.white.opacity(0.25))
+                    .cornerRadius(5)
+            }
+
+            Button {
+                setFullscreen(!isFullscreen)
+                scheduleControlsAutoHide()
+            } label: {
+                Image(systemName: isFullscreen
+                      ? "arrow.down.right.and.arrow.up.left"
+                      : "arrow.up.left.and.arrow.down.right")
+                    .frame(width: 30, height: 30)
+            }
+        }
+        .foregroundColor(.white)
     }
 
     // MARK: - 手势（点按 / 双击 / 竖滑切集，单一手势内区分）
@@ -636,16 +821,17 @@ struct PlayerView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.95, execute: work)
     }
 
-    /// 显示后 3.5s 无操作自动隐藏。暂停/拖进度/评论打开时不隐
-    /// （调用时与触发时双重检查）；恢复播放、拖完、关评论、
-    /// 点按显示、操作控件都会重新计时。
+    /// 显示后 3.5s 无操作自动隐藏。暂停/拖进度/sheet 打开时
+    /// 不隐（调用时与触发时双重检查）；恢复播放、拖完、关
+    /// sheet、点按显示、操作控件都会重新计时。
     private func scheduleControlsAutoHide() {
         hideControlsWork?.cancel()
-        guard controlsVisible, controller.isPlaying, !scrubbing, !showComments else {
+        guard HongGuoStore.autoImmersiveEnabled,
+              controlsVisible, controller.isPlaying, !scrubbing, sheet == nil else {
             return
         }
         let work = DispatchWorkItem {
-            guard controlsVisible, controller.isPlaying, !scrubbing, !showComments else {
+            guard controlsVisible, controller.isPlaying, !scrubbing, sheet == nil else {
                 return
             }
             withAnimation(.easeInOut(duration: 0.25)) {
@@ -656,10 +842,56 @@ struct PlayerView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.5, execute: work)
     }
 
-    // MARK: - 图层
+    private func setFullscreen(_ fullscreen: Bool) {
+        isFullscreen = fullscreen
+        OrientationGate.shared.landscapeOnly = fullscreen
+    }
+}
 
-    @ViewBuilder
-    private var statusLayer: some View {
+private enum PlayerSheet: Identifiable, Equatable {
+    case comments(vid: String, number: Int)
+    case episodes
+
+    var id: String {
+        switch self {
+        case .comments(let vid, _): return "comments-\(vid)"
+        case .episodes: return "episodes"
+        }
+    }
+}
+
+// MARK: - 播放页 / 刷剧页共用组件
+
+/// 视频 + 弹幕舞台。就绪前不挂 PlayerSurface：播放页露出黑底，
+/// 刷剧页露出海报 + 加载提示；就绪后视频盖上。弹幕层只在
+/// 开关打开时存在，省电。
+struct PlayerStage: View {
+    @ObservedObject var controller: PlayerController
+    var fullscreen = false
+
+    var body: some View {
+        ZStack {
+            if case .ready = controller.phase {
+                PlayerSurface(player: controller.player)
+                    .ignoresSafeArea(edges: fullscreen ? .all : [])
+            }
+            if controller.danmakuEnabled {
+                DanmakuOverlay(items: controller.danmaku,
+                               currentTime: controller.currentTime,
+                               isPlaying: controller.isPlaying,
+                               resetKey: controller.episode?.vid ?? "")
+                    .padding(.top, fullscreen ? 24 : 8)
+            }
+        }
+    }
+}
+
+/// 加载 / 失败重试 / 暂停大按钮。半透明深色胶囊衬底，盖在
+/// 视频或海报上都可读，不做模糊。
+struct PlayerStatusLayer: View {
+    @ObservedObject var controller: PlayerController
+
+    var body: some View {
         switch controller.phase {
         case .loading(let progress):
             VStack(spacing: 12) {
@@ -670,6 +902,9 @@ struct PlayerView: View {
                     .font(.footnote)
                     .foregroundColor(.white)
             }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 16)
+            .darkCapsule(cornerRadius: 18)
             .allowsHitTesting(false)
         case .failed(let message):
             VStack(spacing: 12) {
@@ -679,10 +914,13 @@ struct PlayerView: View {
                 Text(message)
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 32)
                 Button("重试") { controller.retry() }
                     .buttonStyle(.borderedProminent)
             }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 18)
+            .darkCapsule(cornerRadius: 18)
+            .padding(.horizontal, 40)
         case .ready:
             if !controller.isPlaying {
                 Button {
@@ -691,123 +929,261 @@ struct PlayerView: View {
                     Image(systemName: "play.circle.fill")
                         .font(.system(size: 64))
                         .foregroundColor(.white.opacity(0.9))
+                        .shadow(color: Color.black.opacity(0.45), radius: 10, y: 2)
                 }
+                .buttonStyle(.plain)
             }
         }
     }
+}
 
-    /// 底部玻璃控件条：overlay 定位，只占自身区域，不拦截条外触摸。
-    private var controlsBar: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 14) {
-                Button {
-                    controller.playPrevious()
-                    scheduleControlsAutoHide()
-                } label: {
-                    Image(systemName: "backward.end.fill")
-                }
-                .disabled(!controller.hasPrevious)
-                .opacity(controller.hasPrevious ? 1 : 0.35)
+/// 底部深色渐变 scrim：纯渐变零模糊、不拦截触摸，给信息区/
+/// 按钮/进度行衬底，保证亮画面上白字可读。
+struct PlayerBottomScrim: View {
+    var height: CGFloat = 320
 
-                Button {
-                    controller.togglePlay()
-                    scheduleControlsAutoHide()
-                } label: {
-                    Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.title3)
-                }
+    var body: some View {
+        LinearGradient(
+            colors: [Color.black.opacity(0), Color.black.opacity(0.45),
+                     Color.black.opacity(0.78)],
+            startPoint: .top, endPoint: .bottom)
+            .frame(height: height)
+            .allowsHitTesting(false)
+    }
+}
 
-                Button {
-                    controller.playNext()
-                    scheduleControlsAutoHide()
-                } label: {
-                    Image(systemName: "forward.end.fill")
-                }
-                .disabled(!controller.hasNext)
-                .opacity(controller.hasNext ? 1 : 0.35)
+/// 左下信息区：剧名（播放页纯文本，刷剧页可传 NavigationLink）
+/// + 集数 + 可选副标题（标签/简介）。白字 + 阴影，衬在 scrim 上。
+struct PlayerInfoBlock<Title: View>: View {
+    let episodeText: String
+    var subtitle: String?
+    @ViewBuilder let title: () -> Title
 
-                Text("\(HongGuoFormat.time(displayTime)) / \(HongGuoFormat.time(controller.duration))")
-                    .font(.caption.monospacedDigit())
+    init(episodeText: String, subtitle: String? = nil,
+         @ViewBuilder title: @escaping () -> Title) {
+        self.episodeText = episodeText
+        self.subtitle = subtitle
+        self.title = title
+    }
 
-                Spacer()
-
-                Button {
-                    controller.danmakuEnabled.toggle()
-                    scheduleControlsAutoHide()
-                } label: {
-                    Text("弹")
-                        .font(.caption.bold())
-                        .padding(4)
-                        .background(controller.danmakuEnabled
-                                    ? Color.accentColor : Color.white.opacity(0.25))
-                        .cornerRadius(4)
-                }
-
-                Button {
-                    showComments = true
-                } label: {
-                    Image(systemName: "text.bubble")
-                }
-
-                Button {
-                    setFullscreen(!isFullscreen)
-                    scheduleControlsAutoHide()
-                } label: {
-                    Image(systemName: isFullscreen
-                          ? "arrow.down.right.and.arrow.up.left"
-                          : "arrow.up.left.and.arrow.down.right")
-                }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            title()
+                .font(.headline)
+                .foregroundColor(.white)
+            Text(episodeText)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.white.opacity(0.92))
+            if let subtitle, !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundColor(.white.opacity(0.75))
+                    .lineLimit(2)
             }
-            .foregroundColor(.white)
+        }
+        .shadow(color: Color.black.opacity(0.55), radius: 4, y: 1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
 
+/// 右侧竖排按钮：点赞 / 收藏 / 评论 / 选集，图标圆钮 + 文字。
+/// 点赞收藏走 ReactionStore 本地存，状态高亮（红心/黄星）。
+struct PlayerActionRail: View {
+    let seriesID: String
+    @Binding var liked: Bool
+    @Binding var favorited: Bool
+    var commentEnabled = true
+    var episodesEnabled = true
+    let onComment: () -> Void
+    let onEpisodes: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            railButton(icon: liked ? "heart.fill" : "heart",
+                       label: liked ? "已赞" : "点赞",
+                       tint: liked ? .red : .white,
+                       active: liked) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) {
+                    liked.toggle()
+                }
+                ReactionStore.setLiked(liked, seriesID: seriesID)
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+            railButton(icon: favorited ? "star.fill" : "star",
+                       label: favorited ? "已收藏" : "收藏",
+                       tint: favorited ? .yellow : .white,
+                       active: favorited) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) {
+                    favorited.toggle()
+                }
+                ReactionStore.setFavorited(favorited, seriesID: seriesID)
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+            railButton(icon: "text.bubble", label: "评论",
+                       tint: .white, active: false,
+                       enabled: commentEnabled, action: onComment)
+            railButton(icon: "list.bullet", label: "选集",
+                       tint: .white, active: false,
+                       enabled: episodesEnabled, action: onEpisodes)
+        }
+    }
+
+    private func railButton(icon: String, label: String, tint: Color,
+                            active: Bool, enabled: Bool = true,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundColor(tint)
+                    .scaleEffect(active ? 1.12 : 1)
+                    .frame(width: 48, height: 48)
+                    .background(Color.black.opacity(active ? 0.45 : 0.35),
+                                in: Circle())
+                    .overlay(Circle().strokeBorder(
+                        Color.white.opacity(0.18), lineWidth: 0.5))
+                Text(label)
+                    .font(.caption2)
+                    .foregroundColor(.white)
+                    .shadow(color: Color.black.opacity(0.6), radius: 3, y: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+    }
+}
+
+/// 进度条 + 两端时间。拖动状态内部管理，开始/结束回调给
+/// 播放页暂停/恢复控件自动隐藏。
+struct ScrubBar: View {
+    @ObservedObject var controller: PlayerController
+    var onScrubbingChanged: (Bool) -> Void = { _ in }
+
+    @State private var scrubbing = false
+    @State private var scrubValue: Double = 0
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(HongGuoFormat.time(scrubbing ? scrubValue : controller.currentTime))
+                .font(.caption.monospacedDigit())
+                .foregroundColor(.white)
             Slider(value: Binding(
                 get: { scrubbing ? scrubValue : controller.currentTime },
                 set: { scrubValue = $0 }),
                    in: 0...max(controller.duration, 1),
                    onEditingChanged: { editing in
                        scrubbing = editing
-                       if editing {
-                           hideControlsWork?.cancel()
-                       } else {
+                       onScrubbingChanged(editing)
+                       if !editing {
                            controller.seek(to: scrubValue)
-                           scheduleControlsAutoHide()
                        }
                    })
                 .tint(.white)
                 .disabled(controller.duration <= 0)
+            Text(HongGuoFormat.time(controller.duration))
+                .font(.caption.monospacedDigit())
+                .foregroundColor(.white.opacity(0.8))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        // GuoDuo 式半透明深色渐变：盖在视频上不做实时模糊，省电。
-        .background(
-            LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.72)],
-                           startPoint: .top, endPoint: .bottom),
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
-        .padding(.horizontal, 12)
-        .padding(.bottom, isFullscreen ? 16 : 10)
+    }
+}
+
+/// 选集面板：底部 sheet + 集数网格，当前集高亮并自动滚到
+/// 可见处，点选跳集。系统 chrome，颜色全走语义色跟随深浅色。
+struct EpisodePickerSheet: View {
+    let title: String
+    let episodes: [HGEpisode]
+    let currentIndex: Int
+    let onSelect: (Int) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10),
+                                count: 5)
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(headerText)
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(Array(episodes.enumerated()),
+                                    id: \.element.vid) { index, episode in
+                                episodeCell(index: index, episode: episode)
+                                    .id(episode.vid)
+                            }
+                        }
+                    }
+                    .padding(16)
+                }
+                .onAppear {
+                    if episodes.indices.contains(currentIndex) {
+                        proxy.scrollTo(episodes[currentIndex].vid, anchor: .center)
+                    }
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
-    private var displayTime: Double {
-        scrubbing ? scrubValue : controller.currentTime
+    private var headerText: String {
+        if episodes.indices.contains(currentIndex) {
+            return "共\(episodes.count)集 · 当前第\(episodes[currentIndex].number)集"
+        }
+        return "共\(episodes.count)集"
     }
 
-    private func setFullscreen(_ fullscreen: Bool) {
-        isFullscreen = fullscreen
-        OrientationGate.shared.landscapeOnly = fullscreen
+    private func episodeCell(index: Int, episode: HGEpisode) -> some View {
+        let isCurrent = index == currentIndex
+        return Button {
+            dismiss()
+            onSelect(index)
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                Text("\(episode.number)")
+                    .font(.body.weight(isCurrent ? .bold : .regular))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                if episode.locked == true {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 9))
+                        .padding(4)
+                }
+            }
+            .foregroundColor(isCurrent ? .white : .primary)
+            .background(isCurrent ? Color.accentColor
+                        : Color.secondary.opacity(0.12))
+            .cornerRadius(10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(isCurrent ? Color.accentColor
+                                  : Color.secondary.opacity(0.2),
+                                  lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
     }
 }
 
 /// AVPlayerLayer 承载视图（视频按宽高比填充黑底）。
 struct PlayerSurface: UIViewRepresentable {
     let player: AVPlayer
+    /// 铺满全屏设置（@AppStorage 读同一键，改完即时生效）。
+    @AppStorage(HongGuoStore.fillWidthKey) private var fillWidth = false
 
     func makeUIView(context: Context) -> PlayerSurfaceView {
         let view = PlayerSurfaceView()
         view.playerLayer.player = player
-        view.playerLayer.videoGravity = .resizeAspect
         view.backgroundColor = .black
         return view
     }
@@ -816,6 +1192,9 @@ struct PlayerSurface: UIViewRepresentable {
         if uiView.playerLayer.player !== player {
             uiView.playerLayer.player = player
         }
+        // 铺满 = 裁切填满屏幕；关 = 完整画面留黑边。
+        uiView.playerLayer.videoGravity =
+            fillWidth ? .resizeAspectFill : .resizeAspect
     }
 }
 

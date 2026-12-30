@@ -41,7 +41,7 @@ swiftc \
   -whole-module-optimization \
   -Xlinker -install_name -Xlinker "@rpath/HongGuoAddOn.framework/HongGuoAddOn" \
   -framework UIKit -framework SwiftUI -framework AVFoundation \
-  -framework JavaScriptCore -framework Foundation \
+  -framework JavaScriptCore -framework Foundation -framework MediaPlayer \
   Sources/*.swift Sources/Views/*.swift "$OUT_DIR/obj/Entry.o" \
   -o "$FRAMEWORK/HongGuoAddOn"
 

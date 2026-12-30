@@ -132,12 +132,21 @@ struct HGCommentsPage: Decodable {
     var cursor: String?
 }
 
-/// 发现页分类（JS 核心 browse 的 category 取值，红果源 only，不含西饭/河马）。
+/// 发现页频道（JS 核心 HG.browse 的 category 取值，红果源 only，
+/// 不含西饭/河马）。核实自 GuoDuo core/entry.js → upstream/
+/// hongguo-app-catalog.js：CATEGORIES = real/comic/ai-drama，
+/// RANKS = hot-drama/hot-real-drama/hot-comic-drama/hot-ai-drama，
+/// 两类都经 HG.browse 暴露；「即将上线」ranklist_subscribe 是
+/// GuoDuo App 层 board 接口，browse 不接受，故不设频道，
+/// 靠条目的 badge 角标呈现。
 enum HGBrowseCategory: String, CaseIterable, Identifiable {
     case hot = "hot-drama"
     case real = "real-drama"
     case comic = "comic-drama"
     case ai = "ai-drama"
+    case hotReal = "hot-real-drama"
+    case hotComic = "hot-comic-drama"
+    case hotAI = "hot-ai-drama"
 
     var id: String { rawValue }
     var title: String {
@@ -146,6 +155,9 @@ enum HGBrowseCategory: String, CaseIterable, Identifiable {
         case .real: return "真人剧"
         case .comic: return "漫剧"
         case .ai: return "AI剧"
+        case .hotReal: return "真人热播"
+        case .hotComic: return "漫剧热播"
+        case .hotAI: return "AI热播"
         }
     }
 }

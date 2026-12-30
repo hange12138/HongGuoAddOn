@@ -18,13 +18,14 @@ enum EpisodePreparer {
     /// 取源 → 选档 → （需要时）下载解密。progress 为 0...1，
     /// 流播时不回调（直接就绪）。
     static func prepare(vid: String,
+                        quality: HongGuoQuality = HongGuoStore.quality,
                         progress: @escaping @Sendable (Double) -> Void) async throws -> PreparedEpisode {
-        let cached = cacheURL(for: vid)
+        let cached = cacheURL(for: vid, quality: quality)
         if FileManager.default.fileExists(atPath: cached.path) {
             return .file(cached)
         }
         let source = try await HongGuoAPI.source(vid: vid)
-        guard let variant = pickVariant(from: source.variants) else {
+        guard let variant = pickVariant(from: source.variants, quality: quality) else {
             throw HongGuoError.message("本集没有可播的片源")
         }
         guard let url = URL(string: variant.url), url.scheme == "https" else {
@@ -58,18 +59,33 @@ enum EpisodePreparer {
         return .file(cached)
     }
 
-    /// 选档：有未加密且高度 ≥480 的档直接流播（秒开）；
-    /// 否则加密档里挑高度最接近 720 的（薄版兼顾清晰度和下载等待），
-    /// 高度缺失时按 quality 文案猜，再不行取第一档。
-    static func pickVariant(from variants: [HGVariant]) -> HGVariant? {
+    /// 选档。自动：有未加密且高度 ≥480 的档直接流播（秒开）；
+    /// 否则加密档里挑高度最接近 720 的，兼顾清晰度和整集下载
+    /// 等待。指定档位：挑高度最接近目标的一档（没有这一档自动
+    /// 换最近的，对齐 GuoDuo），同距优先未加密（流播秒开）、
+    /// 再优先更高。高度缺失时按 quality 文案猜，再不行取第一档。
+    static func pickVariant(from variants: [HGVariant],
+                            quality: HongGuoQuality = HongGuoStore.quality) -> HGVariant? {
         guard !variants.isEmpty else { return nil }
         let height: (HGVariant) -> Int = { variant in
             if let h = variant.height, h > 0 { return h }
-            let quality = (variant.quality ?? "").lowercased()
-            for candidate in [1080, 720, 540, 480, 360] where quality.contains("\(candidate)") {
+            let text = (variant.quality ?? "").lowercased()
+            for candidate in [1080, 720, 540, 480, 360] where text.contains("\(candidate)") {
                 return candidate
             }
             return 0
+        }
+        if quality != .auto {
+            let known = variants.filter { height($0) > 0 }
+            if let best = known.min(by: { a, b in
+                let da = abs(height(a) - quality.rawValue)
+                let db = abs(height(b) - quality.rawValue)
+                if da != db { return da < db }
+                if a.isEncrypted != b.isEncrypted { return !a.isEncrypted }
+                return height(a) > height(b)
+            }) {
+                return best
+            }
         }
         let plain = variants.filter { !$0.isEncrypted && height($0) >= 480 }
         if let best = plain.max(by: { height($0) < height($1) }) {
@@ -85,10 +101,13 @@ enum EpisodePreparer {
         } ?? pool.first
     }
 
-    private static func cacheURL(for vid: String) -> URL {
+    /// 缓存按清晰度分文件：切档不会播到旧档的缓存。自动档沿用
+    /// 无后缀的旧文件名，已缓存的集不失效。
+    private static func cacheURL(for vid: String, quality: HongGuoQuality) -> URL {
         let safe = vid.filter { $0.isNumber || $0.isLetter || $0 == "-" || $0 == "_" }
+        let suffix = quality == .auto ? "" : ".\(quality.rawValue)"
         return HongGuoStore.episodeCacheDirectory
-            .appendingPathComponent("hongguo.addon.episode.\(safe).mp4")
+            .appendingPathComponent("hongguo.addon.episode.\(safe)\(suffix).mp4")
     }
 
     /// 缓存上限：最多 30 集 / 约 800MB，超了按修改时间删最旧的。

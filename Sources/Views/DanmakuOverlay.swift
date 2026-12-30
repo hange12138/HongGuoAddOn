@@ -2,13 +2,27 @@ import SwiftUI
 
 /// 弹幕层：按播放进度把到点的弹幕放进轨道，从右向左飘过。
 /// 薄版只做滚动弹幕（mode 忽略，顶部/底部弹幕也按滚动处理），
-/// 并发上限 36 条，超出直接丢弃，避免卡顿。
+/// 并发上限随密度设置（默认 36 条），超出直接丢弃，避免卡顿。
+/// 透明度/字号/速度/密度经 @AppStorage 读设置页同一批键，播放中
+/// 改设置即时生效（已飘出的弹幕字号/透明度立刻变，速度对新弹幕
+/// 生效）；默认值与加设置前一致（不透明、15pt、8 秒一屏、6 轨道）。
 struct DanmakuOverlay: View {
     let items: [HGDanmakuItem]
     let currentTime: Double
     let isPlaying: Bool
     /// 换集标识（vid），变化时清屏重新对齐。
     let resetKey: String
+
+    @AppStorage(HongGuoStore.danmakuOpacityKey)
+    private var opacity = 1.0
+    @AppStorage(HongGuoStore.danmakuFontSizeKey)
+    private var fontSize = 15.0
+    @AppStorage(HongGuoStore.danmakuSpeedKey)
+    private var speed = 1.0
+    @AppStorage(HongGuoStore.danmakuDensityKey)
+    private var density = 1.0
+    @AppStorage(HongGuoStore.danmakuPlacementKey)
+    private var placement = "top"
 
     @State private var bullets: [Bullet] = []
     @State private var lastTime: Double = 0
@@ -21,8 +35,28 @@ struct DanmakuOverlay: View {
         let lane: Int
     }
 
-    private let laneCount = 6
-    private let maxConcurrent = 36
+    /// 密度倍率换轨道数：0.5→3、1→6、1.5→9。
+    private var laneCount: Int {
+        min(max(Int((6 * density).rounded()), 3), 12)
+    }
+
+    /// 密度倍率换同屏上限：0.5→18、1→36、1.5→54。
+    private var maxConcurrent: Int {
+        min(max(Int((36 * density).rounded()), 12), 72)
+    }
+
+    /// 飘完一屏的秒数：默认速度 8 秒，速度越快越短。
+    private var bulletDuration: Double { 8 / max(speed, 0.1) }
+
+    /// 顶部：轨道自上而下；底部：轨道自下而上（避开底部
+    /// 控件区，留 90pt）。
+    private func laneOffset(lane: Int, height: CGFloat) -> CGFloat {
+        let step = CGFloat(fontSize) + 11
+        if placement == "bottom" {
+            return height - 90 - CGFloat(lane + 1) * step
+        }
+        return CGFloat(lane) * step + 8
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -30,10 +64,14 @@ struct DanmakuOverlay: View {
                 ForEach(bullets) { bullet in
                     BulletView(text: bullet.text, color: bullet.color,
                                width: geometry.size.width,
-                               isPlaying: isPlaying) {
+                               isPlaying: isPlaying,
+                               fontSize: CGFloat(fontSize),
+                               opacity: opacity,
+                               duration: bulletDuration) {
                         bullets.removeAll { $0.id == bullet.id }
                     }
-                    .offset(y: CGFloat(bullet.lane) * 26 + 8)
+                    .offset(y: laneOffset(lane: bullet.lane,
+                                          height: geometry.size.height))
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height,
@@ -92,6 +130,10 @@ private struct BulletView: View {
     let color: Color
     let width: CGFloat
     let isPlaying: Bool
+    let fontSize: CGFloat
+    let opacity: Double
+    /// 飘完一屏的秒数（速度设置换算，出现时定格）。
+    let duration: Double
     let onFinish: () -> Void
 
     @State private var offsetX: CGFloat = 0
@@ -99,9 +141,10 @@ private struct BulletView: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 15, weight: .medium))
+            .font(.system(size: fontSize, weight: .medium))
             .foregroundColor(color)
             .shadow(color: .black.opacity(0.7), radius: 1, x: 0, y: 1)
+            .opacity(opacity)
             .lineLimit(1)
             .fixedSize()
             .offset(x: offsetX)
@@ -110,10 +153,11 @@ private struct BulletView: View {
                 // 下一帧再启动动画，保证起点生效。
                 DispatchQueue.main.async {
                     started = true
-                    withAnimation(.linear(duration: 8)) {
+                    withAnimation(.linear(duration: duration)) {
                         offsetX = -width
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 8.2) {
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + duration + 0.2) {
                         onFinish()
                     }
                 }
