@@ -112,182 +112,6 @@ Sources/GuoDuo/Player/DYDanmakuSupport.swift:237:17: warning: initialization of 
 238 |             let placement = DYDanmakuPolicy.Placement(rawValue: placementRaw) ?? .top
 239 |             // 非半折叠时「中部 / 下部」在整块视频的上 88% 里排；默认「顶部」保持原来的区域
 
-Sources/GuoDuo/Player/DYDuoLayout.swift:30:29: error: value of type 'GeometryProxy' has no member 'reservedRegions'
- 28 |         guard DYDuoMetrics.foldIsActive(geo) else { return nil }
- 29 |         guard #available(iOS 27.1, *) else { return nil }
- 30 |         let divisions = geo.reservedRegions(kind: .division).map {
-    |                             `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
- 31 |             DYLiveDivision(frame: $0.frame, isActive: $0.isActive)
- 32 |         }
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:30:52: error: cannot infer contextual base in reference to member 'division'
- 28 |         guard DYDuoMetrics.foldIsActive(geo) else { return nil }
- 29 |         guard #available(iOS 27.1, *) else { return nil }
- 30 |         let divisions = geo.reservedRegions(kind: .division).map {
-    |                                                    `- error: cannot infer contextual base in reference to member 'division'
- 31 |             DYLiveDivision(frame: $0.frame, isActive: $0.isActive)
- 32 |         }
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:49:27: error: value of type 'GeometryProxy' has no member 'reservedRegions'
- 47 |         guard #available(iOS 27.1, *) else { return 0 }
- 48 |         var inset: CGFloat = 0
- 49 |         for region in geo.reservedRegions(kind: .occlusion) where region.isActive {
-    |                           `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
- 50 |             let f = region.frame
- 51 |             guard f.width > 1, f.height > 1, f.intersects(pane), f.midX > pane.midX else { continue }
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:49:50: error: cannot infer contextual base in reference to member 'occlusion'
- 47 |         guard #available(iOS 27.1, *) else { return 0 }
- 48 |         var inset: CGFloat = 0
- 49 |         for region in geo.reservedRegions(kind: .occlusion) where region.isActive {
-    |                                                  `- error: cannot infer contextual base in reference to member 'occlusion'
- 50 |             let f = region.frame
- 51 |             guard f.width > 1, f.height > 1, f.intersects(pane), f.midX > pane.midX else { continue }
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:136:46: error: value of type 'GeometryProxy' has no member 'reservedRegions'
-134 |         #endif
-135 |         if #available(iOS 27.1, *) {
-136 |             return canUseFoldLayout && proxy.reservedRegions(kind: .division).contains { $0.isActive }
-    |                                              `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
-137 |         }
-138 |         return false
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:136:69: error: cannot infer contextual base in reference to member 'division'
-134 |         #endif
-135 |         if #available(iOS 27.1, *) {
-136 |             return canUseFoldLayout && proxy.reservedRegions(kind: .division).contains { $0.isActive }
-    |                                                                     `- error: cannot infer contextual base in reference to member 'division'
-137 |         }
-138 |         return false
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:147:24: error: value of type 'GeometryProxy' has no member 'reservedRegions'
-145 |         let w = proxy.size.width
-146 |         var shift: CGFloat = 0
-147 |         for r in proxy.reservedRegions(kind: .occlusion) where r.isActive {
-    |                        `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
-148 |             let f = r.frame
-149 |             guard f.height > 1, f.width > 1 else { continue }
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:147:47: error: cannot infer contextual base in reference to member 'occlusion'
-145 |         let w = proxy.size.width
-146 |         var shift: CGFloat = 0
-147 |         for r in proxy.reservedRegions(kind: .occlusion) where r.isActive {
-    |                                               `- error: cannot infer contextual base in reference to member 'occlusion'
-148 |             let f = r.frame
-149 |             guard f.height > 1, f.width > 1 else { continue }
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:221:68: error: type 'ToolbarPlacement' has no member 'statusBar'
-219 |     func dyCommentStatusVisibility(hidden: Bool) -> some View {
-220 |         if #available(iOS 27.0, *) {
-221 |             toolbarVisibility(hidden ? .hidden : .automatic, for: .statusBar)
-    |                                                                    `- error: type 'ToolbarPlacement' has no member 'statusBar'
-222 |         } else {
-223 |             self
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:393:43: error: value of type 'Self' has no member 'toolbarVerticalBehavior'
-391 | extension View {
-392 |     @ViewBuilder func dyDisableVerticalToolbar() -> some View {
-393 |         if #available(iOS 27.1, *) { self.toolbarVerticalBehavior(.disabled) }
-    |                                           `- error: value of type 'Self' has no member 'toolbarVerticalBehavior'
-394 |         else { self }
-395 |     }
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:393:68: error: cannot infer contextual base in reference to member 'disabled'
-391 | extension View {
-392 |     @ViewBuilder func dyDisableVerticalToolbar() -> some View {
-393 |         if #available(iOS 27.1, *) { self.toolbarVerticalBehavior(.disabled) }
-    |                                                                    `- error: cannot infer contextual base in reference to member 'disabled'
-394 |         else { self }
-395 |     }
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:424:18: error: value of type 'some View' has no member 'onHingeChange'
-422 |                     return width < DYDuoMetrics.legacyWideMin || width < height
-423 |                 } action: { compactWindow = $0 }
-424 |                 .onHingeChange { _, context in
-    |                  `- error: value of type 'some View' has no member 'onHingeChange'
-425 |                     closed = context.hinge?.status == .closed
-426 |                     DYDuoMetrics.hingeClosedNow = closed
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:485:29: error: value of type 'GeometryProxy' has no member 'reservedRegions'
-483 |         var box = local
-484 |         var acc = CGSize.zero
-485 |         for region in proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
-    |                             `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
-486 |             let d = clear(box, region.frame, preferDown: true, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
-487 |             acc.width += d.width
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:485:52: error: cannot infer contextual base in reference to member 'occlusion'
-483 |         var box = local
-484 |         var acc = CGSize.zero
-485 |         for region in proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
-    |                                                    `- error: cannot infer contextual base in reference to member 'occlusion'
-486 |             let d = clear(box, region.frame, preferDown: true, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
-487 |             acc.width += d.width
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:485:89: error: cannot infer contextual base in reference to member 'fixed'
-483 |         var box = local
-484 |         var acc = CGSize.zero
-485 |         for region in proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
-    |                                                                                         `- error: cannot infer contextual base in reference to member 'fixed'
-486 |             let d = clear(box, region.frame, preferDown: true, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
-487 |             acc.width += d.width
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:491:29: error: value of type 'GeometryProxy' has no member 'reservedRegions'
-489 |             box = box.offsetBy(dx: d.width, dy: d.height)
-490 |         }
-491 |         for region in proxy.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
-    |                             `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
-492 |             let d = clear(box, region.frame, preferDown: false, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
-493 |             acc.width += d.width
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:491:52: error: cannot infer contextual base in reference to member 'division'
-489 |             box = box.offsetBy(dx: d.width, dy: d.height)
-490 |         }
-491 |         for region in proxy.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
-    |                                                    `- error: cannot infer contextual base in reference to member 'division'
-492 |             let d = clear(box, region.frame, preferDown: false, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
-493 |             acc.width += d.width
-
-Sources/GuoDuo/Player/DYDuoLayout.swift:491:88: error: cannot infer contextual base in reference to member 'fixed'
-489 |             box = box.offsetBy(dx: d.width, dy: d.height)
-490 |         }
-491 |         for region in proxy.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
-    |                                                                                        `- error: cannot infer contextual base in reference to member 'fixed'
-492 |             let d = clear(box, region.frame, preferDown: false, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
-493 |             acc.width += d.width
-
-Sources/GuoDuo/Player/HGCameraRing.swift:23:20: error: value of type 'GeometryProxy' has no member 'reservedRegions'
- 21 |     @MainActor static func statusPill(in g: GeometryProxy) -> Hole? {
- 22 |         guard isInner(g.size), #available(iOS 27.1, *) else { return nil }
- 23 |         for r in g.reservedRegions(kind: .occlusion) where r.isActive {
-    |                    `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
- 24 |             let f = r.frame
- 25 |             guard f.minY < 10, f.midX > g.size.width / 2, f.width >= 70, f.width < 200, f.height >= 70, f.height < 200 else { continue }
-
-Sources/GuoDuo/Player/HGCameraRing.swift:23:43: error: cannot infer contextual base in reference to member 'occlusion'
- 21 |     @MainActor static func statusPill(in g: GeometryProxy) -> Hole? {
- 22 |         guard isInner(g.size), #available(iOS 27.1, *) else { return nil }
- 23 |         for r in g.reservedRegions(kind: .occlusion) where r.isActive {
-    |                                           `- error: cannot infer contextual base in reference to member 'occlusion'
- 24 |             let f = r.frame
- 25 |             guard f.minY < 10, f.midX > g.size.width / 2, f.width >= 70, f.width < 200, f.height >= 70, f.height < 200 else { continue }
-
-Sources/GuoDuo/Player/HGCameraRing.swift:39:24: error: value of type 'GeometryProxy' has no member 'reservedRegions'
- 37 |         if #available(iOS 27.1, *) {
- 38 |             // Duo 外屏：系统给出前摄挖孔（小圆，约 37pt）；同时给的整条状态栏竖带太大，跳过
- 39 |             for r in g.reservedRegions(kind: .occlusion) where r.isActive {
-    |                        `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
- 40 |                 let f = r.frame
- 41 |                 if f.width > 8, f.height > 8, f.width < 70, f.height < 70, f.intersects(bounds) {
-
-Sources/GuoDuo/Player/HGCameraRing.swift:39:47: error: cannot infer contextual base in reference to member 'occlusion'
- 37 |         if #available(iOS 27.1, *) {
- 38 |             // Duo 外屏：系统给出前摄挖孔（小圆，约 37pt）；同时给的整条状态栏竖带太大，跳过
- 39 |             for r in g.reservedRegions(kind: .occlusion) where r.isActive {
-    |                                               `- error: cannot infer contextual base in reference to member 'occlusion'
- 40 |                 let f = r.frame
- 41 |                 if f.width > 8, f.height > 8, f.width < 70, f.height < 70, f.intersects(bounds) {
-
 Sources/GuoDuo/Player/HGEpisodePlayer.swift:135:31: warning: capture of 'e' with non-Sendable type 'AVAudioEngine?' in a '@Sendable' closure [#SendableClosureCaptures]
  133 |             nc.addObserver(forName: .AVAudioEngineConfigurationChange, object: e, queue: nil) { [weak e] _ in
  134 |                 Task { @MainActor in
@@ -366,50 +190,6 @@ Sources/GuoDuo/TVKit/DTVPlazaView.swift:418:17: warning: main actor-isolated pro
 419 |                 return { p in Task { @MainActor in if sending?.text == t { sending = (t, p) } } }
 420 |             }
 
-Sources/GuoDuo/TVKit/DTVPlazaView.swift:586:66: error: cannot find 'FCPickedMovie' in scope
-584 |         do {
-585 |             if p.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-586 |                 guard let m = try await p.loadTransferable(type: FCPickedMovie.self) else { throw DTVPlaza.Failure(errorDescription: "视频读不出来，换一段试试") }
-    |                                                                  `- error: cannot find 'FCPickedMovie' in scope
-587 |                 defer { try? FileManager.default.removeItem(at: m.url) }
-588 |                 ready = try await DTVPlaza.prepareVideo(m.url) { v in Task { @MainActor in if working != nil { working = ("正在处理视频…", v) } } }
-
-Sources/GuoDuo/TVKit/DTVPlazaView.swift:586:43: error: generic parameter 'T' could not be inferred
-584 |         do {
-585 |             if p.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-586 |                 guard let m = try await p.loadTransferable(type: FCPickedMovie.self) else { throw DTVPlaza.Failure(errorDescription: "视频读不出来，换一段试试") }
-    |                                           `- error: generic parameter 'T' could not be inferred
-587 |                 defer { try? FileManager.default.removeItem(at: m.url) }
-588 |                 ready = try await DTVPlaza.prepareVideo(m.url) { v in Task { @MainActor in if working != nil { working = ("正在处理视频…", v) } } }
-
-_PhotosUI_SwiftUI.PhotosPickerItem.loadTransferable:2:13: note: in call to function 'loadTransferable(type:)'
-1 | struct PhotosPickerItem {
-2 | public func loadTransferable<T>(type: T.Type) async throws -> sending T? where T : Transferable}
-  |             `- note: in call to function 'loadTransferable(type:)'
-3 | 
-
-Sources/GuoDuo/TVKit/DTVWallpaperView.swift:110:73: error: cannot find 'FCPickedMovie' in scope
-108 |                 let show = use && i == items.count - 1
-109 |                 if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-110 |                     guard let m = try await item.loadTransferable(type: FCPickedMovie.self) else { throw DTVAerialError.refused }
-    |                                                                         `- error: cannot find 'FCPickedMovie' in scope
-111 |                     defer { try? FileManager.default.removeItem(at: m.url) }
-112 |                     let ext = m.url.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
-
-Sources/GuoDuo/TVKit/DTVWallpaperView.swift:110:50: error: generic parameter 'T' could not be inferred
-108 |                 let show = use && i == items.count - 1
-109 |                 if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
-110 |                     guard let m = try await item.loadTransferable(type: FCPickedMovie.self) else { throw DTVAerialError.refused }
-    |                                                  `- error: generic parameter 'T' could not be inferred
-111 |                     defer { try? FileManager.default.removeItem(at: m.url) }
-112 |                     let ext = m.url.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
-
-_PhotosUI_SwiftUI.PhotosPickerItem.loadTransferable:2:13: note: in call to function 'loadTransferable(type:)'
-1 | struct PhotosPickerItem {
-2 | public func loadTransferable<T>(type: T.Type) async throws -> sending T? where T : Transferable}
-  |             `- note: in call to function 'loadTransferable(type:)'
-3 | 
-
 Sources/GuoDuo/UI/HGDetailView.swift:70:102: warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'play' to suppress this warning [#TrailingClosureMatching]
  68 |                 HGDetailTabletop(series: resolvedSeries, detail: detail, crease: crease,
  69 |                                  current: library.progress(for: series.id)?.episodeIndex,
@@ -425,24 +205,6 @@ Sources/GuoDuo/UI/HGTabletop.swift:127:8: note: 'init(series:detail:crease:curre
     |        `- note: 'init(series:detail:crease:current:resumeTitle:play:backToVideo:)' declared here
 128 |     let series: HGSeries
 129 |     let detail: HGDetail?
-
-Sources/GuoDuo/UI/HGMineView.swift:410:30: error: cannot pass function of type '() async throws -> [HGCloudHistoryRow]' to parameter expecting synchronous function type
- 408 |         account = st
- 409 |         guard account?.signedIn == true else { cloud = []; cloudFavorites = []; reserved = []; info = nil; return }
- 410 |         async let h = Result { try await HGAPI.cloudHistoryAll() }
-     |                              |     `- note: 'async' inferred from asynchronous operation used here
-     |                              `- error: cannot pass function of type '() async throws -> [HGCloudHistoryRow]' to parameter expecting synchronous function type
- 411 |         async let f = Result { try await HGAPI.cloudFavorites() }
- 412 |         async let i = try? HGAPI.accountInfo()
-
-Sources/GuoDuo/UI/HGMineView.swift:411:30: error: cannot pass function of type '() async throws -> [HGCloudFavorite]' to parameter expecting synchronous function type
- 409 |         guard account?.signedIn == true else { cloud = []; cloudFavorites = []; reserved = []; info = nil; return }
- 410 |         async let h = Result { try await HGAPI.cloudHistoryAll() }
- 411 |         async let f = Result { try await HGAPI.cloudFavorites() }
-     |                              |     `- note: 'async' inferred from asynchronous operation used here
-     |                              `- error: cannot pass function of type '() async throws -> [HGCloudFavorite]' to parameter expecting synchronous function type
- 412 |         async let i = try? HGAPI.accountInfo()
- 413 |         async let r = try? HGAPI.reservations()
 
 Sources/GuoDuo/UI/HGTabletop.swift:222:107: warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'onBack' to suppress this warning [#TrailingClosureMatching]
  61 | 
@@ -461,3 +223,7 @@ Sources/GuoDuo/UI/HGTabletop.swift:222:107: warning: backward matching of the un
 
 [#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
 [#TrailingClosureMatching]: <https://docs.swift.org/compiler/documentation/diagnostics/trailing-closure-matching>
+error: link command failed with exit code 1 (use -v to see invocation)
+clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]
+ld: framework 'Compression' not found
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
