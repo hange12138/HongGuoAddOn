@@ -913,7 +913,7 @@ struct HGMineSettings: View {
             Section {
                 NavigationLink { HGTVSettingsPage() } label: {
                     HGSettingRow(icon: "tv.fill", tint: HGTheme.settingBlue, title: "电视与壁纸",
-                                 subtitle: "遥控器、安装到电视、桌面、壁纸广场") { EmptyView() }
+                                 subtitle: "遥控器、安装到电视、桌面、壁纸") { EmptyView() }
                 }
                 .accessibilityIdentifier("hg.settings.group.tv")
             } header: { Text("电视") }
@@ -949,7 +949,7 @@ struct HGMineSettings: View {
                 .listRowBackground(HGTheme.groupedRow)
             }
         }
-        .modifier(HGSettingsPage(title: "设置", large: true))
+        .modifier(HGSettingsPage(title: "设置", large: false))
         // 等页面弹出动画走完再扫，且用低优先级，别和滑动、动画抢 CPU / 磁盘
         .task(priority: .utility) {
             try? await Task.sleep(for: .milliseconds(700))

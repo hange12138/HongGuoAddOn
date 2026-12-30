@@ -33,13 +33,6 @@ enum DTVApp {
     /// 能不能在 App 里直接打开抖音作品
     static let playsDouyin = false
 
-    static let accountFrom = "hongguo"
-    static let accountName = "红果"
-    @MainActor static func plazaAuthor() async -> DTVPlazaAuthor? {
-        guard let i = try? await HGAPI.accountInfo(), i.signedIn, let n = i.name, !n.isEmpty else { return nil }
-        return DTVPlazaAuthor(name: n, from: accountFrom, avatar: await DTVPlazaAuthor.face(i.avatar))
-    }
-
     static func log(_ s: String) { HGTrace.log(s) }
     static func image(_ url: URL) async -> UIImage? { await HGImageCache.shared.image(url) }
     @MainActor static func keepAwake(_ key: String, _ on: Bool) { HGScreenAwake.set(key, on) }

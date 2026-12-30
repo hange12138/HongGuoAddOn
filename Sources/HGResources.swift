@@ -65,23 +65,7 @@ struct HGAssetImage: View {
     }
 }
 
-/// multipart 表单拼装（电视广场上传停用后仅保留工具）。
-struct HGMultipartForm {
-    private let boundary = "hg-" + UUID().uuidString
-    private(set) var body = Data()
-    var contentType: String { "multipart/form-data; boundary=\(boundary)" }
-    mutating func field(_ name: String, _ value: String) {
-        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
-    }
-    mutating func file(_ name: String, _ filename: String, _ type: String, _ data: Data) {
-        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"; filename=\"\(filename)\"\r\nContent-Type: \(type)\r\n\r\n".utf8))
-        body.append(data)
-        body.append(Data("\r\n".utf8))
-    }
-    func finished() -> Data { body + Data("--\(boundary)--\r\n".utf8) }
-}
-
-/// 相册选视频的 Transferable（原在反馈文件里，反馈去掉后电视壁纸/广场仍要用）。
+/// 相册选视频的 Transferable（原在反馈文件里，反馈去掉后电视壁纸仍要用）。
 struct HGPickedMovie: Transferable {
     let url: URL
     static var transferRepresentation: some TransferRepresentation {

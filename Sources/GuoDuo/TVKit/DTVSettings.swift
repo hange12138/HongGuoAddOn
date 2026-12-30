@@ -22,10 +22,6 @@ struct DTVSettingsList: View {
                     DTVSettingRow(icon: "photo.tv", tint: DTVTheme.settingBlue, title: "电视壁纸", subtitle: "把手机里的图片、视频传到 Aerial 桌面") { EmptyView() }
                 }
                 .accessibilityIdentifier("settings.tvWallpaper")
-                NavigationLink { DTVPlazaView() } label: {
-                    DTVSettingRow(icon: "photo.stack", tint: DTVTheme.settingBlue, title: "壁纸广场", subtitle: "大家分享的壁纸，能存到手机，也能传到电视") { EmptyView() }
-                }
-                .accessibilityIdentifier("settings.tvPlaza")
             }
         }
     }

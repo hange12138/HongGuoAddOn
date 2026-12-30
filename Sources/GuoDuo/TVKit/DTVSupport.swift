@@ -1,4 +1,4 @@
-// 「安装到电视 / 电视桌面 / 电视壁纸 / 壁纸广场」共用的小组件：配色、设置行、钥匙串、常亮、下载进度、扫码。
+// 「安装到电视 / 电视桌面 / 电视壁纸 」共用的小组件：配色、设置行、钥匙串、常亮、下载进度、扫码。
 // 这一组 DTV* 文件移植自姊妹项目 GuoDuo（GPL-3.0），配色、文案、存储位置由各 App 的 DTVApp.swift 提供。
 import SwiftUI
 import AVFoundation
@@ -35,7 +35,7 @@ struct DTVSettingRow<Trailing: View>: View {
     static func set(_ key: String, _ on: Bool) { DTVApp.keepAwake(key, on) }
 }
 
-/// ADB 身份、Aerial 地址、广场匿名标识：只存本机钥匙串
+/// ADB 身份、Aerial 地址：只存本机钥匙串
 enum DTVKeychain {
     private static let service = DTVApp.keychainService
 
