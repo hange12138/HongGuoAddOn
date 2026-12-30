@@ -3,23 +3,58 @@
 # HongGuoAddOn.framework，导入 LiveContainer 后由宿主签名（与 tweaks
 # 导入路径一致）。不需要建 Xcode 工程，swiftc + clang 直接组装。
 #
-# 前置：Resources/hgcore.js 必须先放好（GuoDuo 仓库
-# HongGuo/Resources/hgcore.js，GPL-3.0，见 README「许可证」）。
-# 没有这个文件脚本直接报错退出，不产出残缺 framework。
+# 前置：取源 JS 核心 hgcore.js 来自 GuoDuo（GPL-3.0，见 NOTICE），
+# 不进仓库。版本钉在 Resources/hgcore.pin（commit + SHA-256）：
+# 本地已有且哈希相符就不联网；缺失或哈希不符（例如 CI 现取了上游
+# HEAD）就按钉住的 commit 重新取并校验，校验不过直接报错退出，
+# 不产出残缺或版本不明的 framework。
 set -euo pipefail
 cd "$(dirname "$0")"
 
-DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET:-16.0}"
+DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET:-18.4}"
 SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
 OUT_DIR="build"
 FRAMEWORK="$OUT_DIR/HongGuoAddOn.framework"
 
-if [ ! -f Resources/hgcore.js ]; then
-  echo "缺少 Resources/hgcore.js" >&2
-  echo "请从 https://github.com/81199000/GuoDuo 取 HongGuo/Resources/hgcore.js" >&2
-  echo "放到本目录 Resources/hgcore.js 后再构建（GPL-3.0，自用不分发不触发开源义务；分发须开源，见 README）。" >&2
+pin_value() {
+  sed -n "s/^$1=//p" Resources/hgcore.pin | head -n 1
+}
+HGCORE_REPO="$(pin_value repo)"
+HGCORE_COMMIT="$(pin_value commit)"
+HGCORE_PATH="$(pin_value path)"
+HGCORE_SHA256="$(pin_value sha256)"
+if [ -z "$HGCORE_REPO" ] || [ -z "$HGCORE_COMMIT" ] || [ -z "$HGCORE_PATH" ] || [ -z "$HGCORE_SHA256" ]; then
+  echo "Resources/hgcore.pin 不完整（需要 repo/commit/path/sha256 四行）" >&2
   exit 1
 fi
+
+hgcore_sha256() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | awk '{print $1}'
+  else
+    sha256sum "$1" | awk '{print $1}'
+  fi
+}
+
+if [ ! -f Resources/hgcore.js ] || [ "$(hgcore_sha256 Resources/hgcore.js)" != "$HGCORE_SHA256" ]; then
+  echo "==> 按钉版本取 hgcore.js（GuoDuo $HGCORE_COMMIT）"
+  HGCORE_TMP="$(mktemp -d)"
+  trap 'rm -rf "$HGCORE_TMP"' EXIT
+  git init -q "$HGCORE_TMP/repo"
+  git -C "$HGCORE_TMP/repo" remote add origin "$HGCORE_REPO"
+  git -C "$HGCORE_TMP/repo" fetch -q --depth 1 origin "$HGCORE_COMMIT"
+  git -C "$HGCORE_TMP/repo" checkout -q FETCH_HEAD -- "$HGCORE_PATH"
+  cp "$HGCORE_TMP/repo/$HGCORE_PATH" Resources/hgcore.js
+  rm -rf "$HGCORE_TMP"
+  trap - EXIT
+fi
+if [ "$(hgcore_sha256 Resources/hgcore.js)" != "$HGCORE_SHA256" ]; then
+  echo "hgcore.js SHA-256 与 Resources/hgcore.pin 不符，拒绝构建" >&2
+  echo "期望 $HGCORE_SHA256" >&2
+  echo "实际 $(hgcore_sha256 Resources/hgcore.js)" >&2
+  exit 1
+fi
+echo "==> hgcore.js 已校验（GuoDuo $HGCORE_COMMIT）"
 
 rm -rf "$FRAMEWORK"
 mkdir -p "$FRAMEWORK/Headers" "$OUT_DIR/obj"

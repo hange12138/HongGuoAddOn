@@ -65,8 +65,16 @@ struct DetailView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
                 } else if let detail = model.detail {
+                    if detail.source != .hongguo {
+                        // 西饭/河马无弹幕评论，付费集锁定无法解锁（果多同上限）。
+                        Label("\(detail.source.title)来源：免费集可看，带锁的集为付费集，暂无法解锁；该平台没有弹幕和评论",
+                              systemImage: "info.circle")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
                     if let record = model.record,
-                       let index = detail.episodes.firstIndex(where: { $0.vid == record.episodeVID }) {
+                       let index = detail.episodes.firstIndex(where: { $0.vid == record.episodeVID }),
+                       !detail.episodes[index].isLocked {
                         NavigationLink(value: request(detail: detail, index: index,
                                                       startAt: record.position)) {
                             Label("继续观看 · \(record.progressText)", systemImage: "play.fill")
@@ -74,22 +82,50 @@ struct DetailView: View {
                                 .padding(.vertical, 6)
                         }
                         .buttonStyle(.borderedProminent)
+                    } else if let index = detail.firstPlayableIndex {
+                        NavigationLink(value: request(detail: detail, index: index,
+                                                      startAt: 0)) {
+                            Label("播放第\(detail.episodes[index].number)集",
+                                  systemImage: "play.fill")
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                        }
+                        .buttonStyle(.borderedProminent)
+                    } else {
+                        Text("本剧暂无可播的免费集")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
                     }
                     Text("选集（共\(detail.episodes.count)集）")
                         .font(.headline)
                     LazyVGrid(columns: columns, spacing: 10) {
                         ForEach(Array(detail.episodes.enumerated()), id: \.element.vid) { index, episode in
-                            NavigationLink(value: request(detail: detail, index: index,
-                                                          startAt: startPosition(for: episode))) {
-                                Text("\(episode.number)")
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 10)
-                                    .background(isCurrent(episode)
-                                                ? Color.accentColor.opacity(0.2)
-                                                : Color.secondary.opacity(0.12))
-                                    .cornerRadius(8)
+                            if episode.isLocked {
+                                // 锁定集（西饭/河马付费集）：明示不可点，不取源。
+                                HStack(spacing: 3) {
+                                    Image(systemName: "lock.fill")
+                                        .font(.caption2)
+                                    Text("\(episode.number)")
+                                }
+                                .foregroundColor(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(Color.secondary.opacity(0.08))
+                                .cornerRadius(8)
+                                .accessibilityLabel("第\(episode.number)集，付费锁定")
+                            } else {
+                                NavigationLink(value: request(detail: detail, index: index,
+                                                              startAt: startPosition(for: episode))) {
+                                    Text("\(episode.number)")
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .background(isCurrent(episode)
+                                                    ? Color.accentColor.opacity(0.2)
+                                                    : Color.secondary.opacity(0.12))
+                                        .cornerRadius(8)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -112,7 +148,9 @@ struct DetailView: View {
                 Text(model.detail?.series_title ?? series.series_title)
                     .font(.title3.bold())
                 if let count = model.detail?.episodes.count ?? series.episode_count, count > 0 {
-                    Text("全\(count)集")
+                    Text(series.source == .hongguo
+                         ? "全\(count)集"
+                         : "\(series.source.title) · 全\(count)集")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                 }

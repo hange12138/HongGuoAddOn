@@ -1,0 +1,7 @@
+# hgcore.js 钉版本：取源 JS 核心来自 GuoDuo（GPL-3.0，见 NOTICE），
+# 不进本仓库。build.sh 按这里的 commit 取文件并校验 SHA-256，
+# 上游更新不会静默改变构建产物；升级核心时改这两行并重新真机验收。
+repo=https://github.com/81199000/GuoDuo
+commit=8a07c67f6358736a5198db4f615782935f64857d
+path=HongGuo/Resources/hgcore.js
+sha256=011863e5be221952433034ffaabd60961210315c54a8d01e0d932f0b61ec3be7

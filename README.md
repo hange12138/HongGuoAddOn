@@ -1,12 +1,18 @@
-# HongGuoAddOn（红果 · 薄版）
+# HongGuoAddOn（红果插件）
 
-作者：N。仅供个人学习使用；内容来自红果，取源核心源自
-GuoDuo（GPL-3.0，见下「许可证与交付说明」）。
+仅供个人学习使用；内容来自红果/西饭/河马各平台接口，取源核心源自
+GuoDuo（果多，GPL-3.0，见下「许可证与交付说明」与 NOTICE）。
+界面功能与设置以果多为参照逐步对齐（分阶段施工中）。
 
-LiveContainer UIAddOns framework 插件：红果式首页（频道标签 +
-海报网格）、上滑刷剧、搜索、剧集列表、点播（竖滑切集 +
-下一集预加载 + 控件自动隐藏）、横屏全屏、本地续播、弹幕、
-评论（只看）、独立设置页（外观/弹幕/播放/数据：默认清晰度与倍速、铺满全屏、自动沉浸、听书模式、锁屏/灵动岛播放卡片开关等）。播放页可临时切清晰度/倍速；锁屏卡片走系统 Now Playing（插件无 widget extension，不是 Live Activity）。
+LiveContainer UIAddOns framework 插件：首页（红果频道 + 西饭/河马
+分区 + 题材筛选 + 海报网格）、上滑刷剧、三片源搜索（红果/西饭/
+河马）、剧集列表（西饭/河马付费集锁定明示、不可播）、点播（竖滑
+切集跳过锁定集 + 下一集预加载 + 控件自动隐藏）、横屏全屏、本地
+续播、弹幕、评论（只看；弹幕/评论只有红果有，非红果隐藏入口）、
+插件管理内的设置页（外观/弹幕/播放/数据：默认清晰度与倍速、铺满
+全屏、自动沉浸、听书模式、锁屏/灵动岛播放卡片开关等）。播放页可
+临时切清晰度/倍速；锁屏卡片走系统 Now Playing（插件无 widget
+extension，不是 Live Activity）。
 浮层 UI：静态小面积用系统材质玻璃（ultraThinMaterial + 高光描边），
 播放控件盖在视频上用半透明深色不做实时模糊，省电为主。
 背景跟随系统深浅色。**无登录**、无电视联动、不连作者服务器。
@@ -17,9 +23,15 @@ personal 容器桌面图标入口与新版手势/首页待真机验收。
 ## 取源路线（为什么不用 Rust 静态库）
 
 只用 GuoDuo 的 JS 核心 `hgcore.js`（JavaScriptCore 运行），Swift 侧
-自己写宿主桥（Native 网络/加密/定时器/kv）+ 调用层，只调 6 个
-`HG.*` 方法：`browse` / `search` / `episodes` / `source` /
-`danmaku` / `comments`，全部匿名，不调任何 `account*` 登录接口。
+自己写宿主桥（Native 网络/加密/定时器/kv）+ 调用层。`hgcore.js`
+本身就是多平台核心：红果/西饭/河马的浏览、搜索、详情、免费集
+播放全在 JS 内（`browse` 传 category、`search` 传 source、其余靠
+`xifan:`/`hema:` 编号前缀路由）。已封装 `browse` / `search` /
+`resolveShare` / `rank` / `find` / `suggest` / `episodes` /
+`source` / `stats` / `seriesInfo` / `seasons` / `reviews` /
+`danmaku` / `comments`，全部匿名，不调任何 `account*` 登录接口
+（登录为后续阶段）。西饭/河马无弹幕/评论/登录、付费集锁定无法
+解锁，是果多本身的上限。
 
 不带 Rust 静态库 `liblvguo_core.a`（14MB）的依据（读 GuoDuo 源码核实）：
 
@@ -49,13 +61,14 @@ framework 总计 **约 1.5~2.5MB**（带 Rust 库则 +14MB 且要处理
 ## 许可证与交付说明
 
 - 本插件以 **GPL-3.0** 发布，许可证全文见仓库根目录 `LICENSE`。
-- 本目录 Swift/ObjC 代码为自写，只借 GuoDuo 的机制与接口形状
-  （HG.* 方法签名、Native 桥约定、数据字段），没有拷贝其源码。
+- 本目录 Swift/ObjC 代码为自写，借 GuoDuo 的机制与接口形状
+  （HG.* 方法签名、Native 桥约定、数据字段）；后续阶段按果多对齐
+  界面功能时会移植其 GPL-3.0 源码，保留署名（见 NOTICE）。
 - `hgcore.js` 来自 GuoDuo（https://github.com/81199000/GuoDuo，
   路径 `HongGuo/Resources/hgcore.js`），**GPL-3.0**。本仓库公开源码，
-  但 `hgcore.js` **不进仓库**（`.gitignore` 已忽略）：本地构建前
-  手动从 GuoDuo 取该文件放到 `Resources/hgcore.js`；
-  GitHub Actions 构建时 CI 现场从 GuoDuo 取，不提交。
+  但 `hgcore.js` **不进仓库**（`.gitignore` 已忽略）：版本钉在
+  `Resources/hgcore.pin`（commit + SHA-256），`build.sh` 构建时
+  按钉版本自动取并校验（本地已有且哈希相符则不联网），不提交。
   带 hgcore.js 的 framework 产物只作 Actions artifact 下载，
   不提交进公开仓库；分发该 framework 时整个插件按 GPL-3.0
   提供源码（即本仓库）。
@@ -66,21 +79,18 @@ framework 总计 **约 1.5~2.5MB**（带 Rust 库则 +14MB 且要处理
 
 ## 构建
 
-需要 macOS + Xcode（iPhoneOS SDK）。部署目标 **iOS 16.0**
-（GuoDuo App 的 18.4 地板是它自己的选择，JS 核心和本插件用到的
-API 没有 18.4 依赖；宿主 personal fork 主 target 是 17.5，
-插件 16.0 可被其加载。若真机系统低于 16 需再降并改 SwiftUI API）。
+需要 macOS + Xcode（iPhoneOS SDK）。部署目标 **iOS 18.4**
+（与 GuoDuo 一致，后续移植其 SwiftUI 代码不用降级改 API）。
 
 ```bash
-# 1. 放 JS 核心（见上）
-cp /path/to/GuoDuo/HongGuo/Resources/hgcore.js Resources/
-# 2. 构建（swiftc + clang 直接组装 framework，无需 Xcode 工程）
+# 构建（swiftc + clang 直接组装 framework，无需 Xcode 工程；
+# hgcore.js 按 Resources/hgcore.pin 自动取并校验）
 ./build.sh
 # 产物：build/HongGuoAddOn.framework（未签名/ad-hoc，宿主导入时重签）
 ```
 
 GitHub Actions（`.github/workflows/build.yml`）推送到 main 自动
-构建：CI 现取 hgcore.js，framework zip 只上传 artifact
+构建：hgcore.js 按钉版本取并校验，framework zip 只上传 artifact
 （`HongGuoAddOn-framework`），`dist/` 只回提交构建状态与日志。
 
 ## 导入与入口

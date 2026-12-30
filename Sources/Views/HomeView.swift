@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 插件根页面：红果式首页（频道标签 + 海报网格）+ 搜索 + 继续观看 + 刷剧。
+/// 插件根页面：首页（红果频道 + 西饭/河马分区 + 题材筛选 + 海报
+/// 网格）+ 三片源搜索 + 继续观看 + 刷剧。
 /// 背景与文字全部用系统语义色；深浅色由插件设置的外观决定
 /// （默认自动跟随系统），@AppStorage 绑设置页同一键，改完已打开
 /// 的页面即时变，只作用于本插件视图树，不影响宿主其他页面。
@@ -28,6 +29,10 @@ struct HongGuoRootView: View {
 @MainActor
 final class HomeViewModel: ObservableObject {
     @Published var category: HGBrowseCategory = .hot
+    /// 当前频道返回的题材筛选（西饭/河马目录与红果分类页有，
+    /// 红果榜单频道为空）；genre 空串 = 默认题材。
+    @Published var genres: [HGGenre] = []
+    @Published var genre = ""
     @Published var series: [HGSeries] = []
     @Published var history: [WatchRecord] = []
     @Published var loading = false
@@ -35,6 +40,8 @@ final class HomeViewModel: ObservableObject {
     @Published var hasMore = false
 
     @Published var searchKeyword = ""
+    /// 搜索片源：红果/西饭/河马三选，切换后按当前词重搜。
+    @Published var searchSource: HGSourceKind = .hongguo
     @Published var searching = false
     @Published var searchResults: [HGSeries] = []
     @Published var searchHasMore = false
@@ -62,7 +69,23 @@ final class HomeViewModel: ObservableObject {
     func selectCategory(_ newCategory: HGBrowseCategory) {
         guard newCategory != category else { return }
         category = newCategory
+        genre = ""
+        genres = []
         reload()
+    }
+
+    func selectGenre(_ slug: String) {
+        guard slug != genre else { return }
+        genre = slug
+        reload()
+    }
+
+    func selectSearchSource(_ source: HGSourceKind) {
+        guard source != searchSource else { return }
+        searchSource = source
+        if searching {
+            submitSearch()
+        }
     }
 
     func reload() {
@@ -79,19 +102,27 @@ final class HomeViewModel: ObservableObject {
         loading = true
         errorText = nil
         let category = self.category
+        let genre = self.genre
         let nextPage = page + 1
         loadTask = Task {
             do {
-                let result = try await HongGuoAPI.browse(category: category, page: nextPage)
-                guard !Task.isCancelled, category == self.category else { return }
+                let result = try await HongGuoAPI.browse(category: category,
+                                                         page: nextPage,
+                                                         genre: genre)
+                guard !Task.isCancelled, category == self.category,
+                      genre == self.genre else { return }
                 page = nextPage
+                if let returned = result.genres, !returned.isEmpty {
+                    genres = returned
+                }
                 let known = Set(series.map { $0.series_id })
                 series.append(contentsOf: result.results.filter { !known.contains($0.series_id) })
                 hasMore = result.hasMore ?? false
             } catch is CancellationError {
                 return
             } catch {
-                guard !Task.isCancelled, category == self.category else { return }
+                guard !Task.isCancelled, category == self.category,
+                      genre == self.genre else { return }
                 if series.isEmpty {
                     errorText = error.localizedDescription
                 }
@@ -131,11 +162,15 @@ final class HomeViewModel: ObservableObject {
         errorText = nil
         let nextPage = searchPage + 1
         let cursor = searchCursor
+        let source = searchSource
         loadTask = Task {
             do {
-                let result = try await HongGuoAPI.search(keyword: keyword, page: nextPage,
+                let result = try await HongGuoAPI.search(keyword: keyword,
+                                                         source: source,
+                                                         page: nextPage,
                                                          cursor: cursor)
-                guard !Task.isCancelled, searching else { return }
+                guard !Task.isCancelled, searching,
+                      source == self.searchSource else { return }
                 searchPage = nextPage
                 searchCursor = result.cursor
                 let known = Set(searchResults.map { $0.series_id })
@@ -144,7 +179,8 @@ final class HomeViewModel: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
-                guard !Task.isCancelled, searching else { return }
+                guard !Task.isCancelled, searching,
+                      source == self.searchSource else { return }
                 if searchResults.isEmpty {
                     errorText = error.localizedDescription
                 }
@@ -171,6 +207,9 @@ struct HomeView: View {
                     searchSection
                 } else {
                     channelBar
+                    if !model.genres.isEmpty {
+                        genreBar
+                    }
                     if !model.history.isEmpty {
                         historySection
                     }
@@ -257,6 +296,38 @@ struct HomeView: View {
             .disabled(model.series.isEmpty)
         }
         .animation(.easeInOut(duration: 0.2), value: model.category)
+    }
+
+    /// 题材筛选胶囊（当前频道返回了 genres 才显示）：
+    /// 「全部」= 默认题材，其余 slug 回传 browse 的 genre 参数。
+    private var genreBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                genreChip(title: "全部", slug: "")
+                ForEach(model.genres) { item in
+                    genreChip(title: item.label, slug: item.slug)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .animation(.easeInOut(duration: 0.2), value: model.genre)
+    }
+
+    private func genreChip(title: String, slug: String) -> some View {
+        let selected = model.genre == slug
+        return Button {
+            model.selectGenre(slug)
+        } label: {
+            Text(title)
+                .font(.footnote.weight(selected ? .semibold : .regular))
+                .foregroundColor(selected ? .white : .secondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(selected ? Color.red.opacity(0.85)
+                                     : Color(.secondarySystemBackground),
+                            in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 海报网格
@@ -378,11 +449,33 @@ struct HomeView: View {
 
     private var searchSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("搜索结果")
-                .font(.headline)
-                .foregroundColor(.primary)
-            if model.searchResults.isEmpty, !model.loading {
-                Text("没有找到相关短剧")
+            HStack(spacing: 10) {
+                Text("搜索结果")
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                Spacer()
+                // 三片源切换：红果/西饭/河马，切换即按当前词重搜。
+                HStack(spacing: 4) {
+                    ForEach(HGSourceKind.allCases) { source in
+                        let selected = source == model.searchSource
+                        Button {
+                            model.selectSearchSource(source)
+                        } label: {
+                            Text(source.title)
+                                .font(.subheadline.weight(selected ? .semibold : .regular))
+                                .foregroundColor(selected ? .white : .primary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(selected ? Color.red
+                                                     : Color(.secondarySystemBackground),
+                                            in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            if model.searchResults.isEmpty, !model.loading, model.errorText == nil {
+                Text("在\(model.searchSource.title)没有找到相关短剧")
                     .foregroundColor(.secondary)
                     .font(.subheadline)
             }
@@ -430,6 +523,18 @@ struct SeriesCard: View {
         VStack(alignment: .leading, spacing: 6) {
             CoverImage(url: series.coverURL, cornerRadius: 12)
                 .aspectRatio(3.0 / 4.0, contentMode: .fit)
+                .overlay(alignment: .topTrailing) {
+                    // 非红果条目标来源（西饭/河马），红果不标。
+                    if series.source != .hongguo {
+                        Text(series.source.title)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color.black.opacity(0.55), in: Capsule())
+                            .padding(6)
+                    }
+                }
                 .overlay(alignment: .topLeading) {
                     if let badge = series.badge, !badge.isEmpty {
                         Text(badge)

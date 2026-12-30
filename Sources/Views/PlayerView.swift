@@ -58,8 +58,21 @@ final class PlayerController: ObservableObject {
         return request.episodes[index]
     }
 
-    var hasPrevious: Bool { index > 0 }
-    var hasNext: Bool { index < request.episodes.count - 1 }
+    /// 所属平台（编号前缀推导）：西饭/河马无弹幕评论、付费集锁定。
+    var source: HGSourceKind { HGSourceKind(id: request.seriesID) }
+    var supportsDanmakuAndComments: Bool { source.supportsDanmakuAndComments }
+
+    /// 上/下一可播集下标（跳过西饭/河马锁定集，红果无锁定集时
+    /// 与相邻集一致）。
+    var previousPlayableIndex: Int? {
+        request.episodes[..<index].lastIndex { !$0.isLocked }
+    }
+    var nextPlayableIndex: Int? {
+        guard index + 1 < request.episodes.count else { return nil }
+        return request.episodes[(index + 1)...].firstIndex { !$0.isLocked }
+    }
+    var hasPrevious: Bool { previousPlayableIndex != nil }
+    var hasNext: Bool { nextPlayableIndex != nil }
 
     // MARK: - 生命周期
 
@@ -129,6 +142,12 @@ final class PlayerController: ObservableObject {
         danmakuTask?.cancel()
 
         let episode = request.episodes[newIndex]
+        if episode.isLocked {
+            // 锁定集（西饭/河马付费集）不取源，直接明示。
+            prepareTask?.cancel()
+            phase = .failed("第\(episode.number)集为\(source.title)付费集，当前锁定，暂无法解锁")
+            return
+        }
         // 同一 vid 上若还有未收尾的任务（上一轮 prepare 被取消但
         // 正在解密写缓存、或本集正是预加载的那集），先等它结束
         // 再 prepare：命中缓存秒开，且绝不并发抢同一 vid。
@@ -179,13 +198,13 @@ final class PlayerController: ObservableObject {
     }
 
     func playPrevious() {
-        guard hasPrevious else { return }
-        load(index: index - 1, startAt: 0)
+        guard let target = previousPlayableIndex else { return }
+        load(index: target, startAt: 0)
     }
 
     func playNext() {
-        guard hasNext else { return }
-        load(index: index + 1, startAt: 0)
+        guard let target = nextPlayableIndex else { return }
+        load(index: target, startAt: 0)
     }
 
     func togglePlay() {
@@ -273,8 +292,9 @@ final class PlayerController: ObservableObject {
     /// 预加载下一集。失败静默（真切过去时 prepare 会再试并报错）；
     /// 已有同 vid 任务在跑/收尾就不重复发起。
     private func preloadNextEpisode() {
-        guard HongGuoStore.preloadEnabled, hasNext, !stopped else { return }
-        preload(vid: request.episodes[index + 1].vid)
+        guard HongGuoStore.preloadEnabled, !stopped,
+              let next = nextPlayableIndex else { return }
+        preload(vid: request.episodes[next].vid)
     }
 
     /// 只预备当前集、不播放：刷剧页给下一屏用。走同一份
@@ -282,7 +302,8 @@ final class PlayerController: ObservableObject {
     /// prepare（命中缓存秒开），绝不与它并发抢同一 vid。
     /// 播放中/加载中调用直接忽略，防止和本集 prepare 竞态。
     func preloadCurrentEpisode() {
-        guard HongGuoStore.preloadEnabled, !hasStarted || stopped, let episode else { return }
+        guard HongGuoStore.preloadEnabled, !hasStarted || stopped,
+              let episode, !episode.isLocked else { return }
         preload(vid: episode.vid)
     }
 
@@ -299,6 +320,8 @@ final class PlayerController: ObservableObject {
     }
 
     private func loadDanmaku(episode: HGEpisode) {
+        // 弹幕只有红果有，西饭/河马不发请求。
+        guard supportsDanmakuAndComments else { return }
         danmakuTask = Task { [weak self] in
             guard let self else { return }
             // 时长未知时先按 3 分钟拉，JS 核心内部会按真实时长收窗。
@@ -364,8 +387,9 @@ final class PlayerController: ObservableObject {
         // 播完（或接近播完）记到下一集开头，继续观看不回放结尾。
         var recordEpisode = episode
         var position = currentTime
-        if duration > 0, currentTime > duration - 10, hasNext {
-            recordEpisode = request.episodes[index + 1]
+        if duration > 0, currentTime > duration - 10,
+           let next = nextPlayableIndex {
+            recordEpisode = request.episodes[next]
             position = 0
         }
         HistoryStore.save(WatchRecord(
@@ -536,6 +560,7 @@ struct PlayerView: View {
                         seriesID: request.seriesID,
                         liked: $liked,
                         favorited: $favorited,
+                        showComment: controller.supportsDanmakuAndComments,
                         onComment: {
                             if let episode = controller.episode {
                                 sheet = .comments(vid: episode.vid,
@@ -615,17 +640,19 @@ struct PlayerView: View {
                     .frame(minWidth: 38, minHeight: 30)
             }
 
-            Button {
-                controller.danmakuEnabled.toggle()
-                scheduleControlsAutoHide()
-            } label: {
-                Text("弹")
-                    .font(.caption.bold())
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(controller.danmakuEnabled
-                                ? Color.accentColor : Color.white.opacity(0.25))
-                    .cornerRadius(5)
+            if controller.supportsDanmakuAndComments {
+                Button {
+                    controller.danmakuEnabled.toggle()
+                    scheduleControlsAutoHide()
+                } label: {
+                    Text("弹")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(controller.danmakuEnabled
+                                    ? Color.accentColor : Color.white.opacity(0.25))
+                        .cornerRadius(5)
+                }
             }
 
             Button {
@@ -875,7 +902,7 @@ struct PlayerStage: View {
                 PlayerSurface(player: controller.player)
                     .ignoresSafeArea(edges: fullscreen ? .all : [])
             }
-            if controller.danmakuEnabled {
+            if controller.danmakuEnabled, controller.supportsDanmakuAndComments {
                 DanmakuOverlay(items: controller.danmaku,
                                currentTime: controller.currentTime,
                                isPlaying: controller.isPlaying,
@@ -993,6 +1020,8 @@ struct PlayerActionRail: View {
     @Binding var liked: Bool
     @Binding var favorited: Bool
     var commentEnabled = true
+    /// 非红果（西饭/河马）没有评论，整颗按钮隐藏。
+    var showComment = true
     var episodesEnabled = true
     let onComment: () -> Void
     let onEpisodes: () -> Void
@@ -1019,9 +1048,11 @@ struct PlayerActionRail: View {
                 ReactionStore.setFavorited(favorited, seriesID: seriesID)
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
             }
-            railButton(icon: "text.bubble", label: "评论",
-                       tint: .white, active: false,
-                       enabled: commentEnabled, action: onComment)
+            if showComment {
+                railButton(icon: "text.bubble", label: "评论",
+                           tint: .white, active: false,
+                           enabled: commentEnabled, action: onComment)
+            }
             railButton(icon: "list.bullet", label: "选集",
                        tint: .white, active: false,
                        enabled: episodesEnabled, action: onEpisodes)
@@ -1147,6 +1178,8 @@ struct EpisodePickerSheet: View {
     private func episodeCell(index: Int, episode: HGEpisode) -> some View {
         let isCurrent = index == currentIndex
         return Button {
+            // 锁定集（西饭/河马付费集）不可选，不取源。
+            guard !episode.isLocked else { return }
             dismiss()
             onSelect(index)
         } label: {
@@ -1161,9 +1194,10 @@ struct EpisodePickerSheet: View {
                         .padding(4)
                 }
             }
-            .foregroundColor(isCurrent ? .white : .primary)
+            .foregroundColor(isCurrent ? .white
+                             : episode.isLocked ? .secondary : .primary)
             .background(isCurrent ? Color.accentColor
-                        : Color.secondary.opacity(0.12))
+                        : Color.secondary.opacity(episode.isLocked ? 0.06 : 0.12))
             .cornerRadius(10)
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -1172,6 +1206,10 @@ struct EpisodePickerSheet: View {
                                   lineWidth: 0.5))
         }
         .buttonStyle(.plain)
+        .disabled(episode.isLocked)
+        .accessibilityLabel(episode.isLocked
+                            ? "第\(episode.number)集，付费锁定"
+                            : "第\(episode.number)集")
     }
 }
 

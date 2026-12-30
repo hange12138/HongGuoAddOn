@@ -213,6 +213,7 @@ private struct FeedPageView: View {
                         liked: $liked,
                         favorited: $favorited,
                         commentEnabled: controller?.episode != nil,
+                        showComment: series.source.supportsDanmakuAndComments,
                         episodesEnabled: detail != nil,
                         onComment: {
                             if let episode = controller?.episode {
@@ -381,6 +382,9 @@ private struct FeedPageView: View {
             if fetched.episodes.isEmpty {
                 throw HongGuoError.message("暂无可播剧集")
             }
+            if fetched.firstPlayableIndex == nil {
+                throw HongGuoError.message("本剧暂无可播的免费集（付费集锁定）")
+            }
             detail = fetched
             errorText = nil
         } catch is CancellationError {
@@ -418,12 +422,14 @@ private struct FeedPageView: View {
         }
     }
 
-    /// 起播集：有继续观看记录就续到那集那秒，否则第 1 集。
+    /// 起播集：有继续观看记录且那集可播就续到那集那秒，
+    /// 否则第一集可播集（跳过西饭/河马锁定集）。
     private func makeController(detail: HGDetail) -> PlayerController {
-        var startIndex = 0
+        var startIndex = detail.firstPlayableIndex ?? 0
         var startAt: Double = 0
         if let record = HistoryStore.record(for: series.series_id),
-           let index = detail.episodes.firstIndex(where: { $0.vid == record.episodeVID }) {
+           let index = detail.episodes.firstIndex(where: { $0.vid == record.episodeVID }),
+           !detail.episodes[index].isLocked {
             startIndex = index
             startAt = record.position
         }
