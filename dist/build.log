@@ -151,44 +151,29 @@ Sources/GuoDuo/Player/HGPlayerScreen.swift:809:13: warning: initialization of im
  810 |         return ZStack(alignment: .bottom) {
  811 |             VStack(spacing: 0) {
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:1192:123: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1190 |             if session.series.source == .hongguo {
-1191 |                 DYTikTokBarButton(icon: "heart.fill",
-1192 |                                   text: HGRailMemo.text("likes", stat?.likes.map { DDMedia.count($0 + (liked ? 1 : 0)) }) ?? "点赞",
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1231:123: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1229 |             if session.series.source == .hongguo {
+1230 |                 DYTikTokBarButton(icon: "heart.fill",
+1231 |                                   text: HGRailMemo.text("likes", stat?.likes.map { DDMedia.count($0 + (liked ? 1 : 0)) }) ?? "点赞",
      |                                                                                                                           `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1193 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
-1194 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
+1232 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
+1233 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:1195:104: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1193 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
-1194 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
-1195 |                                   text: HGRailMemo.text("comments", stat?.comments.map(DDMedia.count)) ?? "评论",
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1234:104: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1232 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
+1233 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
+1234 |                                   text: HGRailMemo.text("comments", stat?.comments.map(DDMedia.count)) ?? "评论",
      |                                                                                                        `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1196 |                                   tint: locked ? .white.opacity(0.45) : .white, id: "hg.rail.comments", name: "评论") {
-1197 |                     if locked { showCommentTip() } else { showComments = true }
+1235 |                                   tint: locked ? .white.opacity(0.45) : .white, id: "hg.rail.comments", name: "评论") {
+1236 |                     if locked { showCommentTip() } else { showComments = true }
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:1201:131: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1199 |             }
-1200 |             DYTikTokBarButton(icon: "star.fill",
-1201 |                               text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }) ?? "收藏",
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1240:131: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1238 |             }
+1239 |             DYTikTokBarButton(icon: "star.fill",
+1240 |                               text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }) ?? "收藏",
      |                                                                                                                                   `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1202 |                               tint: fav ? DDMedia.warning : .white, id: "hg.rail.favorite", name: "收藏") { library.toggleFavorite(session.series) }
-1203 |             DYTikTokBarButton(icon: "square.stack.fill", text: "第\(session.episode.number)集",
-
-Sources/GuoDuo/TVKit/DTVPlazaView.swift:418:17: warning: main actor-isolated property 'sending' can not be mutated from a nonisolated context
-232 |     @State private var loadError: String?
-233 |     @State private var wall = DTVWallpaperModel()
-234 |     @State private var sending: (text: String, progress: Double)?
-    |                        `- note: mutation of this property is only permitted within the actor
-235 |     /// 正在下载到手机，可以取消
-236 |     @State private var saving: Task<Void, Never>?
-    :
-416 |             }
-417 |             func show(_ t: String) -> @Sendable (Double) -> Void {
-418 |                 sending = (t, 0)
-    |                 `- warning: main actor-isolated property 'sending' can not be mutated from a nonisolated context
-419 |                 return { p in Task { @MainActor in if sending?.text == t { sending = (t, p) } } }
-420 |             }
+1241 |                               tint: fav ? DDMedia.warning : .white, id: "hg.rail.favorite", name: "收藏") { library.toggleFavorite(session.series) }
+1242 |             DYTikTokBarButton(icon: "square.stack.fill", text: "第\(session.episode.number)集",
 
 Sources/GuoDuo/UI/HGDetailView.swift:70:102: warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'play' to suppress this warning [#TrailingClosureMatching]
  68 |                 HGDetailTabletop(series: resolvedSeries, detail: detail, crease: crease,
@@ -226,6 +211,6 @@ Sources/GuoDuo/UI/HGTabletop.swift:222:107: warning: backward matching of the un
 clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]
 ==> 组装 bundle 资源
 ==> 完成: build/HongGuoAddOn.framework
- 27M	build/HongGuoAddOn.framework
+ 26M	build/HongGuoAddOn.framework
 build/HongGuoAddOn.framework/HongGuoAddOn: Mach-O 64-bit dynamically linked shared library arm64
 导入：LiveContainer 设置 → 插件管理 → 右上角 + → 选择 HongGuoAddOn.framework，重启宿主后生效。
