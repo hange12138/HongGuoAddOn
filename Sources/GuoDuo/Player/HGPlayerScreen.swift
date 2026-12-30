@@ -980,13 +980,13 @@ struct HGPlayerScreen: View {
             if let notice = session.danmakuNotice, danmakuOn {
                 Text(notice).font(.caption2).foregroundStyle(DDMedia.onMediaSecondary).ddMediaLabelShadow()
             }
-            Button {
-                withAnimation(navMoreOpen ? .easeIn(duration: 0.16) : .spring(response: 0.34, dampingFraction: 0.55)) {
-                    navMoreOpen.toggle()
-                }
+            // 系统原生菜单（系统玻璃弹出，不自绘面板）：玻璃圆钮里横向三点。
+            // 之前用 ellipsis.vertical 在真机上不显示（符号缺失/太细），改横向 ellipsis。
+            Menu {
+                moreMenuContent
             } label: {
-                Image(systemName: "ellipsis.vertical")
-                    .font(.system(size: 18, weight: .semibold))
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
                     .contentShape(Circle())
@@ -998,6 +998,145 @@ struct HGPlayerScreen: View {
         }
         .padding(.horizontal, DDMedia.chromeSidePadding)
         .padding(.top, max(safeTop - 9, 12))
+    }
+
+    /// 右上角三点：系统原生菜单内容（与自绘面板 navMoreItems 同一份功能，
+    /// 子页改原生子菜单 + 勾选；投屏选电视走已有选择页/确认框）。
+    @ViewBuilder private var moreMenuContent: some View {
+        if session.series.source == .hongguo {
+            let liked = library.isLiked(session.episode.vid)
+            menuButton(liked ? "已点赞" : "点赞", icon: liked ? "heart.fill" : "heart",
+                       on: liked, keepOpen: true) { toggleLike() }
+            menuButton("评论", icon: "ellipsis.bubble") {
+                if session.episode.number > HGCommentPolicy.publicEpisodes {
+                    flash("第 \(HGCommentPolicy.publicEpisodes) 集以后的评论，目前不支持观看")
+                } else { showComments = true }
+            }
+        }
+        let fav = library.isFavorite(session.series.id)
+        menuButton(fav ? "已收藏" : "收藏", icon: fav ? "star.fill" : "star",
+                   on: fav, keepOpen: true) { library.toggleFavorite(session.series) }
+        Divider()
+        menuButton(feed == nil ? "选集" : "看全集", icon: "list.number") { openAllEpisodes() }
+        menuButton("沉浸式", icon: immersiveOn ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                   on: immersiveOn) { toggleImmersive() }
+        menuButton(fillWidth ? "完整画面" : "铺满全屏",
+                   icon: fillWidth ? "rectangle.arrowtriangle.2.inward" : "rectangle.arrowtriangle.2.outward",
+                   on: fillWidth, keepOpen: true) {
+            fillWidth.toggle(); userScale = 1; flash(fillWidth ? "铺满：开" : "完整画面")
+        }
+        if cast.active {
+            menuButton("停止投屏", icon: "tv", on: true) { stopCast() }
+        } else {
+            menuButton("投到电视", icon: "tv") { castToTV(fromMenu: true) }
+        }
+        Divider()
+        Menu {
+            ForEach(HGQuality.allCases) { q in
+                menuButton(q.title, icon: "sparkles.tv", on: quality == q, keepOpen: true) {
+                    session.setQuality(q)
+                    if q != .auto, let w = HGQuality.pick(tiers: session.availableTiers, pref: q), w != q.rawValue {
+                        flash("本集没有 \(q.title)，用 \(w)P")
+                    }
+                }
+            }
+            if !qualityNote.isEmpty { Text(qualityNote) }
+        } label: {
+            Label(quality == .auto ? "清晰度" : "清晰度 · \(quality.title)", systemImage: "sparkles.tv")
+        }
+        Menu {
+            ForEach(Self.rates, id: \.self) { r in
+                menuButton(String(format: "%g×", r), icon: "gauge.with.dots.needle.33percent",
+                           on: r == session.rate, keepOpen: true) { session.setRate(r) }
+            }
+        } label: {
+            Label(session.rate == 1 ? "倍速" : "倍速 · \(String(format: "%g×", session.rate))",
+                  systemImage: "gauge.with.dots.needle.33percent")
+        }
+        Menu {
+            Toggle(isOn: $danmakuOn) { Label("显示弹幕", systemImage: "captions.bubble") }
+            Menu("密度") {
+                ForEach(DYDanmakuPolicy.Density.allCases) { d in
+                    menuButton(d.title, icon: "slider.horizontal.3",
+                               on: danmakuDensity == d.rawValue, keepOpen: true) { danmakuDensity = d.rawValue }
+                }
+            }
+            Menu("不透明度") {
+                ForEach(DYDanmakuStyle.opacities, id: \.value) { o in
+                    menuButton(o.title, icon: "circle.lefthalf.filled",
+                               on: abs(danmakuOpacity - o.value) < 0.01, keepOpen: true) { danmakuOpacity = o.value }
+                }
+            }
+            Menu("字号") {
+                ForEach(DYDanmakuStyle.fontSizes, id: \.size) { f in
+                    menuButton(f.title, icon: "textformat.size",
+                               on: abs(danmakuFont - f.size) < 0.1, keepOpen: true) { danmakuFont = f.size }
+                }
+            }
+            Menu("显示行数") {
+                ForEach(DYDanmakuPolicy.lineOptions, id: \.value) { o in
+                    menuButton(o.title, icon: "list.bullet",
+                               on: danmakuLines == o.value, keepOpen: true) { danmakuLines = o.value }
+                }
+            }
+            Menu("显示位置") {
+                ForEach(DYDanmakuPolicy.Placement.allCases) { pl in
+                    menuButton(pl.title, icon: "arrow.up.to.line",
+                               on: danmakuPlacement == pl.rawValue, keepOpen: true) { danmakuPlacement = pl.rawValue }
+                }
+            }
+            Menu("竖屏剧横着看") {
+                ForEach(HGSideDanmaku.options, id: \.value) { o in
+                    menuButton(o.title, icon: "arrow.right",
+                               on: danmakuSide == o.value, keepOpen: true) { danmakuSide = o.value }
+                }
+            }
+        } label: {
+            Label(danmakuOn ? "弹幕" : "弹幕关",
+                  systemImage: danmakuOn ? "captions.bubble.fill" : "captions.bubble")
+        }
+        Menu {
+            menuButton("不定时", icon: "timer", on: !sleepTimer.active, keepOpen: true) { sleepTimer.set(.off) }
+            Section("多久以后") {
+                ForEach(HGSleepTimer.minuteOptions, id: \.self) { m in
+                    menuButton("\(m) 分", icon: "timer", on: sleepTimer.mode == .minutes(m),
+                               keepOpen: true) { sleepTimer.set(.minutes(m)) }
+                }
+            }
+            Section("看完") {
+                ForEach(HGSleepTimer.episodeOptions, id: \.self) { n in
+                    menuButton(HGSleepTimer.episodeTitle(n), icon: "timer",
+                               on: sleepTimer.mode == .episodes(n), keepOpen: true) { sleepTimer.set(.episodes(n)) }
+                }
+            }
+        } label: {
+            Label(sleepTimer.title, systemImage: "timer")
+        }
+        Divider()
+        menuButton(minimal ? "退出极简" : "极简模式", icon: "rectangle", on: minimal) {
+            withAnimation(.easeOut(duration: 0.2)) { minimal.toggle() }
+            flash(minimal ? "极简模式：暂停时显示详情" : "已退出极简")
+        }
+        menuButton("防误触", icon: "hand.raised.slash", on: tapGuard, keepOpen: true) { toggleTapGuard() }
+        if session.pip.supported {
+            menuButton("画中画", icon: "pip.enter") { session.pip.start() }
+        }
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let wide = isLandscapeWindow
+            menuButton(wide ? "竖屏" : "横屏", icon: "rotate.right") { setOrientation(landscape: !wide) }
+        }
+        menuButton(capsuleLeft ? "菜单靠右" : "菜单靠左",
+                   icon: capsuleLeft ? "sidebar.right" : "sidebar.left") {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { capsuleLeft.toggle() }
+        }
+    }
+
+    private func menuButton(_ title: String, icon: String, on: Bool = false,
+                            keepOpen: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: on ? "checkmark" : icon)
+        }
+        .menuActionDismissBehavior(keepOpen ? .disabled : .automatic)
     }
 
     @ViewBuilder private var backButton: some View {
@@ -1489,10 +1628,18 @@ struct HGPlayerScreen: View {
     }
 
     /// 手机 → 电视：电视从这一集这一秒接着播，手机暂停
-    private func castToTV() {
+    private func castToTV(fromMenu: Bool = false) {
         let tvs = DTVFinder.connected()
         // 一台果多 TV 都没绑过：普通投屏（AirPlay / DLNA 推网址，电视自己来拉）
         if tvs.count == 1 { closeMore(); cast(to: tvs[0]); return }
+        // 原生菜单里没有气泡子页：选电视走已有确认框 / 选择页
+        if fromMenu {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                if tvs.isEmpty { castPickerShown = true } else { castPick = true }
+            }
+            return
+        }
         // 半折的操作台没有气泡，照旧弹选择
         guard consoleShown else { openMoreSub(.tv); return }
         if tvs.isEmpty { castPickerShown = true } else { castPick = true }

@@ -431,7 +431,7 @@ struct HGFeedView: View {
                 // 整层忽略了安全区，outer 量到的 top 恒为 0：Duo 窗口本身从时钟下方开始所以没事，
                 // 直板机（灵动岛 / 刘海）会顶到状态栏上 → 非 Duo 读窗口真实顶部安全区
                 .padding(.top, max(DYDuoMetrics.isDuoHardware ? outer.safeAreaInsets.top : DYDuoMetrics.windowSafeTop, 12) - 9)
-                .padding(.trailing, 52)
+                // 不给右上角三点预留宽度：频道行保持原居中位置，三点是播放层 overlay，不挤它
                 .opacity(Double(railMorph))
                 .offset(y: (1 - railMorph) * -12)
               }

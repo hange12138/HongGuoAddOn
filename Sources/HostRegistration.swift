@@ -136,14 +136,33 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
     private lazy var backButton = UIBarButtonItem(
         image: UIImage(systemName: "chevron.left"),
         style: .plain, target: self, action: #selector(backTapped))
+    /// 宿主栈上包着本 VC 的那个 VC（appear 时记下，离开时靠它判断是否真退出）
+    private weak var hostVC: UIViewController?
+    /// 正在退出设置页：同步逻辑停手，别把刚恢复的宿主栏又改回去
+    private var leaving = false
+    /// 内层栈变化观察（推/退二级页时宿主栏深度、标题、手势立刻跟上）
+    private var innerObservation: NSKeyValueObservation?
+    private weak var observedInner: UINavigationController?
+    /// 兜底左滑返回：内层栈的系统手势被藏栏影响时，二级页靠它退回一级
+    private lazy var edgePan: UIScreenEdgePanGestureRecognizer = {
+        let g = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edgePanned(_:)))
+        g.edges = .left
+        g.delegate = self
+        return g
+    }()
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        leaving = false
+        hostVC = navigationController?.topViewController
         syncHostBar()
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        hostVC = navigationController?.topViewController
+        if view.gestureRecognizers?.contains(edgePan) != true { view.addGestureRecognizer(edgePan) }
+        observeInner()
         syncHostBar()
     }
 
@@ -154,17 +173,32 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        // 退回插件管理时把宿主栏左按钮还回去，别影响其它页面
-        if isMovingFromParent || isBeingDismissed, let host = hostViewController {
-            host.navigationItem.hidesBackButton = false
-            host.navigationItem.leftBarButtonItem = nil
-            navigationController?.interactivePopGestureRecognizer?.isEnabled = true
+        // 真退出（宿主栈里已没有包着我们的 VC）才恢复宿主栏；
+        // 弹 sheet / 被覆盖时不恢复。旧版只看 isMovingFromParent，
+        // SwiftUI 导航 pop 时它常为 false，导致宿主侧滑手势一直被关着、
+        // 进过二级页后返回按钮/手势失效——这是这次的根因。
+        let outer = navigationController
+        let stillInStack = hostVC.map { outer?.viewControllers.contains($0) ?? false } ?? false
+        if !stillInStack || isMovingFromParent || isBeingDismissed {
+            leaving = true
+            restoreHostBar()
         }
     }
 
-    /// 宿主导航栈上包着本 VC 的那个 VC（改它的 navigationItem 才生效）
-    private var hostViewController: UIViewController? {
-        navigationController?.topViewController
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if leaving { restoreHostBar() }
+    }
+
+    private func restoreHostBar() {
+        if let host = hostVC {
+            host.navigationItem.hidesBackButton = false
+            if host.navigationItem.leftBarButtonItem === backButton {
+                host.navigationItem.leftBarButtonItem = nil
+            }
+        }
+        // 宿主侧滑手势必须还回去，否则插件管理其它页面也滑不动
+        navigationController?.interactivePopGestureRecognizer?.isEnabled = true
     }
 
     /// 设置内层 NavigationStack 对应的导航控制器
@@ -179,9 +213,24 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
         return walk(self)
     }
 
+    private func observeInner() {
+        guard let inner = innerNavigationController, observedInner !== inner else { return }
+        observedInner = inner
+        innerObservation = inner.observe(\.viewControllers, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.syncHostBar() }
+            // 转场结束后标题/深度再对一次（转场中 topViewController 可能还是旧页）
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self?.syncHostBar() }
+        }
+    }
+
     private func syncHostBar() {
-        guard let outer = navigationController, let host = hostViewController else { return }
+        guard !leaving, let outer = navigationController else { return }
+        // 宿主栏上实际在栈上的是包着本 VC 的 SwiftUI 宿主 VC
+        let host = hostVC ?? outer.topViewController
+        guard let host, outer.viewControllers.contains(host) else { return }
+        hostVC = host
         if outer.isNavigationBarHidden { outer.setNavigationBarHidden(false, animated: false) }
+        observeInner()
         let inner = innerNavigationController
         if let inner, !inner.isNavigationBarHidden {
             inner.setNavigationBarHidden(true, animated: false)
@@ -204,10 +253,15 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
         if host.navigationItem.leftBarButtonItem !== backButton {
             host.navigationItem.leftBarButtonItem = backButton
         }
-        // 二级页关宿主侧滑（滑了会直接跳出到插件管理），一级页放行
+        // 侧滑分层：一级页宿主手势滑回插件管理；二级页关宿主手势
+        // （滑了会直接跳出），改由内层栈手势/兜底边缘手势退回一级。
+        // 深度变化靠 KVO 立刻同步，退回一级后宿主手势马上恢复。
         let popEnabled = depth <= 1
         if outer.interactivePopGestureRecognizer?.isEnabled != popEnabled {
             outer.interactivePopGestureRecognizer?.isEnabled = popEnabled
+        }
+        if let innerPop = inner?.interactivePopGestureRecognizer, innerPop.isEnabled != !popEnabled {
+            innerPop.isEnabled = !popEnabled
         }
     }
 
@@ -220,6 +274,28 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
         } else {
             dismiss(animated: true)
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.syncHostBar() }
+    }
+
+    /// 兜底边缘左滑：只在二级页、且内层系统转场没在跑时触发退回一级，
+    /// 避免和内层 interactivePop 双触发退两层。
+    @objc private func edgePanned(_ g: UIScreenEdgePanGestureRecognizer) {
+        guard g.state == .ended, g.translation(in: view).x > 60,
+              let inner = innerNavigationController, inner.viewControllers.count > 1,
+              inner.transitionCoordinator == nil else { return }
+        inner.popViewController(animated: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.syncHostBar() }
+    }
+}
+
+extension JuDuoSettingsHostingController: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        // 只在二级页接管边缘滑动；一级页让宿主系统手势滑回插件管理
+        (innerNavigationController?.viewControllers.count ?? 1) > 1
     }
 }
 
