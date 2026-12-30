@@ -82,8 +82,6 @@ struct HGSideTabRail: View {
     var player: HGPlayerRequest?
     /// 推荐页横屏返回键 → 切到发现
     var tabRequest: HGRootTab?
-    /// 下胶囊「更多」在普通页：打开设置
-    var settings = false
     func go(_ t: HGRootTab) { tabRequest = t }
     /// 当前底部页签（专辑架接回播放器前看一眼：已经切到别的页就不接）
     var currentTab: HGRootTab = .discover
@@ -160,6 +158,7 @@ struct HGRootView: View {
     /// 冷启动在发现页（推荐要等 10 部备好才能进；初值是 .feed 的话推荐页会先挂出来偷偷开播、自己往下滑）
     @State private var tab: HGRootTab = .discover
     @State private var router = HGRootRouter.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var feed = HGFeedModel.shared
     @State private var storageDemo = false
     /// 首页主题：奈飞（默认）/ 红果（旧发现页）（「我的 → 设置」切）
@@ -168,7 +167,6 @@ struct HGRootView: View {
     /// 离线播放模式：首页固定用专辑架（只放下载好的剧）
     private var homeStyle: String { offlineMode ? HGHomeStyle.shelf.rawValue : homeStyleRaw }
     @AppStorage(HGNavMetrics.leftKey) private var capsuleLeft = false
-    @State private var settingsSignedIn = false
     @AppStorage(HGAppearance.key) private var appearance = HGAppearance.dark.rawValue
     var body: some View {
         GeometryReader { geo in
@@ -188,8 +186,10 @@ struct HGRootView: View {
                             .toolbarBackgroundVisibility(t == .feed ? .hidden : .automatic, for: .tabBar)
                             .toolbarColorScheme(t == .feed || (t == .discover && homeStyle == HGHomeStyle.shelf.rawValue) ? .dark : nil, for: .tabBar)
                             // 推荐页横竖屏都不显示主菜单；靠视频上的返回键回发现
-                            // 系统标签栏全隐藏：换成右下 DouDuo 下胶囊（各页共用）
-                            .toolbarVisibility(.hidden, for: .tabBar)
+                            // 插件版：果多内层标签栏由宿主容器在 UIKit 层隐藏，
+                            // 这里控制的是宿主 LC 的 tab 栏——主页 / 详情等普通页显示，
+                            // 推荐刷剧（播放形态）隐藏
+                            .toolbarVisibility(t == .feed ? .hidden : .visible, for: .tabBar)
                             // 胶囊让出位置：用安全区（各页按可见宽度排版，列数自适应）
                             .safeAreaPadding(.trailing, sideRail && t != .feed ? reserve : 0)
                     }
@@ -204,8 +204,8 @@ struct HGRootView: View {
                 }
             }
             .background(HGTabBarProbe().allowsHitTesting(false))
-            // 推荐页（含竖屏半折叠）整个 TabView 层也压住系统标签栏，不只靠单个 Tab 内容上的修饰
-            .toolbarVisibility(.hidden, for: .tabBar)
+            // 宿主 LC tab 栏：普通页显示、推荐页隐藏（播放页全屏盖住并自带隐藏）
+            .toolbarVisibility(tab == .feed ? .hidden : .visible, for: .tabBar)
             // 系统会把上次选中的标签恢复回来（DouDuo 也踩过）：冷启动固定回发现页
             .task {
                 #if DEBUG
@@ -226,6 +226,11 @@ struct HGRootView: View {
                 HGFeedModel.shared.start()
             }
             .task { _ = try? await HGAPI.accountStatus() }
+            // 追剧 / 预约新集检查（打开时查一次，内部 2 小时节流）
+            .task { await HGNotify.checkNewEpisodes() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await HGNotify.checkNewEpisodes() } }
+            }
             .task {
                 // 登录保活：一天碰一次官网账号接口，续期的 cookie 写回钥匙串（会话过期才登出）
                 try? await Task.sleep(for: .seconds(5))
@@ -269,31 +274,21 @@ struct HGRootView: View {
                 NavigationStack { HGDetailView(series: s) }.presentationDetents([.large])
             }
             .alert(router.scanNote ?? "", isPresented: Binding(get: { router.scanNote != nil }, set: { if !$0 { router.scanNote = nil } })) { Button("好") {} }
-            // 下胶囊：推荐页由播放层自己画同一根（「更多」= 播放菜单），其它页这里画（「更多」= 设置）
+            // 下胶囊：推荐页由播放层自己画同一根（「更多」= 播放菜单），其它页这里画
+            // （普通页不带「更多」：软件设置只在插件管理里）
             .overlay {
                 if tab != .feed {
                     HGNavCapsule(entries: HGRootTab.navOrder.map { t in
                                      HGNavEntry(id: "tab.\(t)", title: tabTitle(t), icon: tabIcon(t), selected: t == tab) { tab = t }
                                  },
                                  moreItems: [], moreOpen: .constant(false), onLeft: capsuleLeft,
-                                 onMore: { router.settings = true })
+                                 showMore: false)
                         // 跟播放页同一个固定位置（DouDuo：贴物理边 6pt、离底 34pt，有竖状态列就对齐它的中线）
-                        .modifier(HGNavPlaced(onLeft: capsuleLeft))
+                        // LC tab 栏显示时胶囊抬到 tab 栏上方，不被遮挡
+                        .modifier(HGNavPlaced(onLeft: capsuleLeft,
+                                              extraBottom: max(0, geo.safeAreaInsets.bottom - 34)))
                         .transition(.opacity)
                 }
-            }
-            .sheet(isPresented: $router.settings) {
-                NavigationStack {
-                    HGMineSettings(signedIn: settingsSignedIn, onLogout: {
-                        Task {
-                            HGLibrary.shared.switchAccount(nil)
-                            router.settings = false
-                            try? await HGAPI.logout()
-                        }
-                    })
-                }
-                .presentationDetents([.large])
-                .task { settingsSignedIn = (try? await HGAPI.accountStatus())?.signedIn == true }
             }
             .overlay {
                 if sideRail && tab != .feed {

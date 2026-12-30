@@ -325,8 +325,11 @@ struct HGNavCapsule: View {
     var title: String = "更多"
     var sub: HGNavSub? = nil
     var onLeft = false
-    /// 设了就不弹面板：「更多」直接调它（首页等普通页 = 打开设置）
+    /// 设了就不弹面板：「更多」直接调它
     var onMore: (() -> Void)? = nil
+    /// 普通页（首页 / 详情等）不显示「更多」：软件设置只在插件管理里，
+    /// 播放页的播放相关设置保留（默认显示）
+    var showMore = true
     /// 播放页：进度画在胶囊玻璃边上（DouDuo 概念模式）
     var progress: (() -> Double)? = nil
     var seeking = false
@@ -336,7 +339,8 @@ struct HGNavCapsule: View {
     private struct Touch: Equatable { var start: Int; var current: Int }
 
     private var all: [HGNavEntry] {
-        entries + [HGNavEntry(id: "more", title: "更多", icon: "ellipsis", selected: moreOpen,
+        guard showMore else { return entries }
+        return entries + [HGNavEntry(id: "more", title: "更多", icon: "ellipsis", selected: moreOpen,
                               action: { if let onMore { onMore() } else { set(!moreOpen) } })]
     }
     private var navGlyph: Color {
@@ -664,11 +668,13 @@ enum HGNavPlacement {
 
 struct HGNavPlaced: ViewModifier {
     let onLeft: Bool
+    /// 宿主 LC tab 栏显示时额外抬高，胶囊不被 tab 栏遮挡（播放页为 0）
+    var extraBottom: CGFloat = 0
     @AppStorage(HGNavPlacement.insetKey) private var extra = 0.0   // 设置一改就重排
     func body(content: Content) -> some View {
         content
             .padding(onLeft ? .leading : .trailing, HGNavPlacement.centerFromEdge(left: onLeft) - HGNavMetrics.width / 2)
-            .padding(.bottom, HGNavPlacement.bottom)
+            .padding(.bottom, HGNavPlacement.bottom + extraBottom)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: onLeft ? .bottomLeading : .bottomTrailing)
             .ignoresSafeArea()
     }

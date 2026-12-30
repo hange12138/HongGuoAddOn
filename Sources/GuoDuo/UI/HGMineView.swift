@@ -13,7 +13,7 @@ struct HGMineView: View {
     @State private var reserved: [HGSeries] = []
     @State private var cloudError: String?
     @State private var showLogin = false
-    @State private var showSettings = false
+    @State private var showNotices = false
     @State private var resume: HGPlayerRequest?
     @AppStorage("hg.mine.shelf") private var shelf: Shelf = .history
     @AppStorage(HGOffline.modeKey) private var offlineMode = false
@@ -50,9 +50,14 @@ struct HGMineView: View {
         .sheet(isPresented: $showLogin, onDismiss: { Task { await refreshAccount() } }) {
             HGLoginSheet { showLogin = false }.presentationDetents([.large])
         }
-        .sheet(isPresented: $showSettings) { NavigationStack { HGMineSettings(signedIn: signedIn, onLogout: {
-            Task { await logout() }
-        }) }.presentationDetents([.large]) }
+        .sheet(isPresented: $showNotices) {
+            NavigationStack {
+                ODNoticesScreen(accent: HGTheme.accent, rowBackground: HGTheme.groupedRow,
+                                titleColor: HGTheme.textPrimary, subtitleColor: HGTheme.textSecondary)
+                    .scrollContentBackground(.hidden)
+                    .background(HGTheme.groupedBackground)
+            }.presentationDetents([.large])
+        }
         .hgPresentsPlayer($resume)
         .navigationDestination(item: $openDetail) { HGDetailView(series: $0) }
     }
@@ -154,12 +159,13 @@ struct HGMineView: View {
             NavigationLink { DYStorageScreen() } label: { quickTile("internaldrive", "储存", sub: "清理缓存") }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("hg.mine.storage")
-            Button { showSettings = true } label: {
-                quickTile("gearshape", "设置", sub: noticeStore.unread > 0 ? "有新通知" : "主题 / 播放",
+            // 软件设置只在插件管理里，这里换成通知入口（红点原本就挂在设置上）
+            Button { showNotices = true } label: {
+                quickTile("bell", "通知", sub: noticeStore.unread > 0 ? "有新通知" : "新功能 / 教程",
                           dot: noticeStore.unread > 0)
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("hg.mine.settings")
+            .accessibilityIdentifier("hg.mine.notices")
         }
         .padding(.vertical, 12)
         .background(HGTheme.surface, in: RoundedRectangle(cornerRadius: HGTheme.radius + 4, style: .continuous))
@@ -380,7 +386,6 @@ struct HGMineView: View {
         account = HGAccountStatus(signedIn: false, account: nil)
         info = nil; cloud = []; cloudFavorites = []; reserved = []; cloudError = nil
         library.switchAccount(nil)
-        showSettings = false
         do { try await HGAPI.logout() } catch { cloudError = "退出失败：\(error.localizedDescription)" }
         await refreshAccount()
     }
@@ -1193,6 +1198,8 @@ private struct HGTVSettingsPage: View {
 /// 设置 → 通知（插件版已去掉问题反馈，通知保留，数据源为本仓库 Notices/notices.json）
 private struct HGHelpSettingsPage: View {
     @ObservedObject private var notices = ODNoticeStore.shared
+    @AppStorage(HGNotify.downloadKey) private var notifyDownload = true
+    @AppStorage(HGNotify.newEpisodeKey) private var notifyNewEpisode = true
 
     var body: some View {
         List {
@@ -1212,6 +1219,21 @@ private struct HGHelpSettingsPage: View {
                     }
                 }
                 .accessibilityIdentifier("hg.settings.notices")
+            }
+            .listRowBackground(HGTheme.groupedRow)
+            Section {
+                HGSettingRow(icon: "arrow.down.circle.fill", tint: HGTheme.settingBlue, title: "下载完成提醒",
+                             subtitle: "离线下载完成时发系统通知，批量下载合并一条") {
+                    Toggle("下载完成提醒", isOn: $notifyDownload).labelsHidden().tint(HGTheme.toggleOn)
+                        .accessibilityIdentifier("hg.settings.notifyDownload")
+                }
+                HGSettingRow(icon: "sparkles.tv.fill", tint: HGTheme.settingBlue, title: "新剧更新提醒",
+                             subtitle: "收藏 / 预约的剧更新新集时发系统通知") {
+                    Toggle("新剧更新提醒", isOn: $notifyNewEpisode).labelsHidden().tint(HGTheme.toggleOn)
+                        .accessibilityIdentifier("hg.settings.notifyNewEpisode")
+                }
+            } header: { Text("系统通知") } footer: {
+                Text("通知走 LiveContainer 的系统通知，首次提醒时会申请权限。")
             }
             .listRowBackground(HGTheme.groupedRow)
         }

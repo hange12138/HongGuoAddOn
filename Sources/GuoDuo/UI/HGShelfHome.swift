@@ -397,8 +397,6 @@ struct HGShelfHome: View {
         .onChange(of: selected) { _, i in loadMoreIfNeeded(at: i) }
         .onChange(of: sound) { _, on in preview.setMuted(!on) }
         .onChange(of: autoplay) { _, on in if !on { preview.cancel() } }
-        // 设置是盖在上面的弹窗，这页不会消失：打开就停住，关掉从原处接着放
-        .onChange(of: router.settings) { _, open in if open { preview.pauseForSettings() } else { preview.resumeAfterSettings() } }
         .onDisappear {
             // 只是盖上了播放页（专辑页还在底下）：盒面那台播放器已经交给播放页
             guard router.player == nil else { return }
@@ -998,7 +996,7 @@ final class HGShelfPreview {
                 MainActor.assumeIsolated {
                     guard let p = HGShelfPreview.shared.player, HGRootRouter.shared.player == nil else { return }
                     p.isMuted = HGShelfPreview.shared.wasMuted
-                    if !HGRootRouter.shared.settings { p.play() }
+                    p.play()
                 }
             },
         ]
@@ -1081,7 +1079,7 @@ final class HGShelfPreview {
         }
         loader = h.loader; output = h.output; vid = h.vid
         player = p; id = seriesID
-        if UIApplication.shared.applicationState == .active, !HGRootRouter.shared.settings { p.play() }
+        if UIApplication.shared.applicationState == .active { p.play() }
         guardRewind(p)
     }
 
@@ -1171,7 +1169,7 @@ final class HGShelfPreview {
             p?.seek(to: .zero); p?.play()
         }
         // 加载途中打开了设置：先备好不出声，关掉设置再放
-        if !HGRootRouter.shared.settings { p.play() }
+        p.play()
         player = p; id = it.id; vid = d.episodes[idx].vid; output = out
     }
 }

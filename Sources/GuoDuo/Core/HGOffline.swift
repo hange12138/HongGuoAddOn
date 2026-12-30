@@ -194,6 +194,11 @@ final class HGOffline {
                 let size = (try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
                 update(vid) { $0.state = .done; $0.bytes = size }
                 save(); refreshIndex()
+                // 下载完成提醒（批量合并，见 HGNotify）
+                if let e = entry(seriesID), let item = e.items.first(where: { $0.vid == vid }) {
+                    HGNotify.downloadFinished(title: e.series.series_title, number: item.number,
+                                              hasPending: all.contains { $0.pendingCount > 0 })
+                }
                 return
             } catch {
                 lastError = error.localizedDescription

@@ -204,6 +204,8 @@ struct HGPlayerScreen: View {
             NavigationStack {
                 playerBody
                     .toolbarVisibility(.hidden, for: .navigationBar)
+                    // 播放页隐藏宿主 LC tab 栏（主页 / 详情页显示）
+                    .toolbarVisibility(.hidden, for: .tabBar)
                     .navigationDestination(isPresented: $detailShown) {
                         HGDetailView(series: session.series, onPlay: { playFromDetail($0) })
                     }

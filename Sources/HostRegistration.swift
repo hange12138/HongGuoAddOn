@@ -101,10 +101,11 @@ enum HostRegistration {
 /// 退出登录走果多原逻辑（切回游客库 + HGAPI.logout）。
 struct JuDuoSettingsView: View {
     @State private var signedIn = false
+    @State private var path = NavigationPath()
     @AppStorage(HGAppearance.key) private var appearance = HGAppearance.dark.rawValue
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             HGMineSettings(signedIn: signedIn, onLogout: {
                 Task {
                     HGLibrary.shared.switchAccount(nil)
@@ -116,8 +117,42 @@ struct JuDuoSettingsView: View {
         .tint(HGTheme.accent)
         .preferredColorScheme(HGAppearance(rawValue: appearance) == .system ? nil
                               : (HGAppearance(rawValue: appearance) == .light ? .light : .dark))
+        // 二级设置页只留果多自己的返回按钮：进二级后把宿主 LC 的导航栏
+        // 藏掉（不然左上角两个返回），回设置首页再恢复，返回插件管理不受影响
+        .background(JuDuoOuterNavBarHider(hidden: !path.isEmpty))
         .onAppear { HGPluginBootstrap.runOnce() }
         .task { signedIn = (try? await HGAPI.accountStatus())?.signedIn == true }
+    }
+}
+
+/// 藏/显宿主（LC）导航栏：设置进二级页时藏掉，避免与果多设置
+/// 自己的返回按钮叠成两个；离开设置页时恢复。
+private struct JuDuoOuterNavBarHider: UIViewRepresentable {
+    let hidden: Bool
+    func makeUIView(context: Context) -> UIView { UIView() }
+    func updateUIView(_ uiView: UIView, context: Context) { apply(from: uiView, hidden: hidden) }
+    static func dismantleUIView(_ uiView: UIView, coordinator: ()) {
+        // 设置页被推出时恢复宿主导航栏，别影响插件管理其它页面
+        var responder: UIResponder? = uiView
+        var outer: UINavigationController?
+        while let r = responder {
+            if let nav = r as? UINavigationController { outer = nav }
+            responder = r.next
+        }
+        outer?.setNavigationBarHidden(false, animated: false)
+    }
+    private func apply(from view: UIView, hidden: Bool) {
+        DispatchQueue.main.async {
+            // 响应链里最外层的导航控制器就是宿主 LC 的（内层是果多设置自己的）
+            var responder: UIResponder? = view
+            var outer: UINavigationController?
+            while let r = responder {
+                if let nav = r as? UINavigationController { outer = nav }
+                responder = r.next
+            }
+            guard let outer, outer.isNavigationBarHidden != hidden else { return }
+            outer.setNavigationBarHidden(hidden, animated: true)
+        }
     }
 }
 
@@ -133,6 +168,31 @@ final class JuDuoHostingController: UIHostingController<HGRootView> {
     }
 
     override var shouldAutorotate: Bool { true }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        hideInnerTabBar()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        hideInnerTabBar()
+    }
+
+    /// 果多根视图自带 TabView（发现/推荐/搜索/我的），导航靠右侧胶囊，
+    /// 内层标签栏必须藏掉；宿主 LC 的 tab 栏不在本 VC 子树里，不受影响，
+    /// 由根视图的 toolbarVisibility 控制显隐（普通页显示、推荐/播放隐藏）。
+    private func hideInnerTabBar() {
+        func walk(_ vc: UIViewController) {
+            for child in vc.children {
+                if let tab = child as? UITabBarController, !tab.tabBar.isHidden {
+                    tab.tabBar.isHidden = true
+                }
+                walk(child)
+            }
+        }
+        walk(self)
+    }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)

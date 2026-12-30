@@ -110,7 +110,7 @@ swiftc \
   -framework Photos -framework PhotosUI -framework Network \
   -framework WebKit -framework QuartzCore -framework CoreImage \
   -framework CoreText -framework UniformTypeIdentifiers \
-  -framework OSLog -framework Combine -lcompression \
+  -framework OSLog -framework Combine -framework UserNotifications -lcompression \
   "${SWIFT_SOURCES[@]}" "$OUT_DIR/obj/Entry.o" \
   -o "$FRAMEWORK/HongGuoAddOn"
 
