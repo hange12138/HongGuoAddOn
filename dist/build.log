@@ -1,6 +1,6 @@
 ==> 编译 Entry.m（constructor）
 ==> 编译 Swift 源码并链接 framework 可执行文件
-Sources/Views/PlayerView.swift:215:22: warning: main actor-isolated property 'currentTime' can not be mutated from a Sendable closure; this is an error in the Swift 6 language mode
+Sources/Views/PlayerView.swift:268:22: warning: main actor-isolated property 'currentTime' can not be mutated from a Sendable closure; this is an error in the Swift 6 language mode
  17 |     @Published var index: Int
  18 |     @Published var isPlaying = false
  19 |     @Published var currentTime: Double = 0
@@ -8,14 +8,14 @@ Sources/Views/PlayerView.swift:215:22: warning: main actor-isolated property 'cu
  20 |     @Published var duration: Double = 0
  21 |     @Published var danmaku: [HGDanmakuItem] = []
     :
-213 |             let seconds = CMTimeGetSeconds(time)
-214 |             if seconds.isFinite {
-215 |                 self.currentTime = seconds
+266 |             let seconds = CMTimeGetSeconds(time)
+267 |             if seconds.isFinite {
+268 |                 self.currentTime = seconds
     |                      `- warning: main actor-isolated property 'currentTime' can not be mutated from a Sendable closure; this is an error in the Swift 6 language mode
-216 |             }
-217 |             if let itemDuration = self.player.currentItem?.duration {
+269 |             }
+270 |             if let itemDuration = self.player.currentItem?.duration {
 
-Sources/Views/PlayerView.swift:220:26: warning: main actor-isolated property 'duration' can not be mutated from a Sendable closure; this is an error in the Swift 6 language mode
+Sources/Views/PlayerView.swift:273:26: warning: main actor-isolated property 'duration' can not be mutated from a Sendable closure; this is an error in the Swift 6 language mode
  18 |     @Published var isPlaying = false
  19 |     @Published var currentTime: Double = 0
  20 |     @Published var duration: Double = 0
@@ -23,14 +23,14 @@ Sources/Views/PlayerView.swift:220:26: warning: main actor-isolated property 'du
  21 |     @Published var danmaku: [HGDanmakuItem] = []
  22 |     @Published var danmakuEnabled: Bool {
     :
-218 |                 let total = CMTimeGetSeconds(itemDuration)
-219 |                 if total.isFinite, total > 0 {
-220 |                     self.duration = total
+271 |                 let total = CMTimeGetSeconds(itemDuration)
+272 |                 if total.isFinite, total > 0 {
+273 |                     self.duration = total
     |                          `- warning: main actor-isolated property 'duration' can not be mutated from a Sendable closure; this is an error in the Swift 6 language mode
-221 |                 }
-222 |             }
+274 |                 }
+275 |             }
 
-Sources/Views/PlayerView.swift:223:21: warning: main actor-isolated property 'isPlaying' can not be referenced from a Sendable closure; this is an error in the Swift 6 language mode
+Sources/Views/PlayerView.swift:276:21: warning: main actor-isolated property 'isPlaying' can not be referenced from a Sendable closure; this is an error in the Swift 6 language mode
  16 |     @Published var phase: Phase = .loading(progress: nil)
  17 |     @Published var index: Int
  18 |     @Published var isPlaying = false
@@ -38,29 +38,29 @@ Sources/Views/PlayerView.swift:223:21: warning: main actor-isolated property 'is
  19 |     @Published var currentTime: Double = 0
  20 |     @Published var duration: Double = 0
     :
-221 |                 }
-222 |             }
-223 |             if self.isPlaying {
+274 |                 }
+275 |             }
+276 |             if self.isPlaying {
     |                     `- warning: main actor-isolated property 'isPlaying' can not be referenced from a Sendable closure; this is an error in the Swift 6 language mode
-224 |                 self.saveProgress(force: false)
-225 |             }
+277 |                 self.saveProgress(force: false)
+278 |             }
 
-Sources/Views/PlayerView.swift:224:22: warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
-222 |             }
-223 |             if self.isPlaying {
-224 |                 self.saveProgress(force: false)
+Sources/Views/PlayerView.swift:277:22: warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
+275 |             }
+276 |             if self.isPlaying {
+277 |                 self.saveProgress(force: false)
     |                      `- warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
-225 |             }
-226 |         }
+278 |             }
+279 |         }
     :
-249 |     }
-250 | 
-251 |     private func saveProgress(force: Bool) {
+302 |     }
+303 | 
+304 |     private func saveProgress(force: Bool) {
     |                  `- note: calls to instance method 'saveProgress(force:)' from outside of its actor context are implicitly asynchronous
-252 |         guard let episode, currentTime > 1 else { return }
-253 |         let now = Date()
+305 |         guard let episode, currentTime > 1 else { return }
+306 |         let now = Date()
 
-Sources/Views/PlayerView.swift:232:18: warning: main actor-isolated property 'isPlaying' can not be mutated from a Sendable closure; this is an error in the Swift 6 language mode
+Sources/Views/PlayerView.swift:285:18: warning: main actor-isolated property 'isPlaying' can not be mutated from a Sendable closure; this is an error in the Swift 6 language mode
  16 |     @Published var phase: Phase = .loading(progress: nil)
  17 |     @Published var index: Int
  18 |     @Published var isPlaying = false
@@ -68,60 +68,60 @@ Sources/Views/PlayerView.swift:232:18: warning: main actor-isolated property 'is
  19 |     @Published var currentTime: Double = 0
  20 |     @Published var duration: Double = 0
     :
-230 |                   let item = note.object as? AVPlayerItem,
-231 |                   item === self.player.currentItem else { return }
-232 |             self.isPlaying = false
+283 |                   let item = note.object as? AVPlayerItem,
+284 |                   item === self.player.currentItem else { return }
+285 |             self.isPlaying = false
     |                  `- warning: main actor-isolated property 'isPlaying' can not be mutated from a Sendable closure; this is an error in the Swift 6 language mode
-233 |             self.saveProgress(force: true)
-234 |             if HongGuoStore.autoNextEnabled, self.hasNext {
+286 |             self.saveProgress(force: true)
+287 |             if HongGuoStore.autoNextEnabled, self.hasNext {
 
-Sources/Views/PlayerView.swift:233:18: warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
-231 |                   item === self.player.currentItem else { return }
-232 |             self.isPlaying = false
-233 |             self.saveProgress(force: true)
+Sources/Views/PlayerView.swift:286:18: warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
+284 |                   item === self.player.currentItem else { return }
+285 |             self.isPlaying = false
+286 |             self.saveProgress(force: true)
     |                  `- warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
-234 |             if HongGuoStore.autoNextEnabled, self.hasNext {
-235 |                 self.playNext()
+287 |             if HongGuoStore.autoNextEnabled, self.hasNext {
+288 |                 self.playNext()
     :
-249 |     }
-250 | 
-251 |     private func saveProgress(force: Bool) {
+302 |     }
+303 | 
+304 |     private func saveProgress(force: Bool) {
     |                  `- note: calls to instance method 'saveProgress(force:)' from outside of its actor context are implicitly asynchronous
-252 |         guard let episode, currentTime > 1 else { return }
-253 |         let now = Date()
+305 |         guard let episode, currentTime > 1 else { return }
+306 |         let now = Date()
 
-Sources/Views/PlayerView.swift:234:51: warning: main actor-isolated property 'hasNext' can not be referenced from a Sendable closure; this is an error in the Swift 6 language mode
- 45 | 
- 46 |     var hasPrevious: Bool { index > 0 }
- 47 |     var hasNext: Bool { index < request.episodes.count - 1 }
+Sources/Views/PlayerView.swift:287:51: warning: main actor-isolated property 'hasNext' can not be referenced from a Sendable closure; this is an error in the Swift 6 language mode
+ 50 | 
+ 51 |     var hasPrevious: Bool { index > 0 }
+ 52 |     var hasNext: Bool { index < request.episodes.count - 1 }
     |         `- note: property declared here
- 48 | 
- 49 |     // MARK: - 生命周期
+ 53 | 
+ 54 |     // MARK: - 生命周期
     :
-232 |             self.isPlaying = false
-233 |             self.saveProgress(force: true)
-234 |             if HongGuoStore.autoNextEnabled, self.hasNext {
+285 |             self.isPlaying = false
+286 |             self.saveProgress(force: true)
+287 |             if HongGuoStore.autoNextEnabled, self.hasNext {
     |                                                   `- warning: main actor-isolated property 'hasNext' can not be referenced from a Sendable closure; this is an error in the Swift 6 language mode
-235 |                 self.playNext()
-236 |             }
+288 |                 self.playNext()
+289 |             }
 
-Sources/Views/PlayerView.swift:235:22: warning: call to main actor-isolated instance method 'playNext()' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
-132 |     }
-133 | 
-134 |     func playNext() {
+Sources/Views/PlayerView.swift:288:22: warning: call to main actor-isolated instance method 'playNext()' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
+163 |     }
+164 | 
+165 |     func playNext() {
     |          `- note: calls to instance method 'playNext()' from outside of its actor context are implicitly asynchronous
-135 |         guard hasNext else { return }
-136 |         load(index: index + 1, startAt: 0)
+166 |         guard hasNext else { return }
+167 |         load(index: index + 1, startAt: 0)
     :
-233 |             self.saveProgress(force: true)
-234 |             if HongGuoStore.autoNextEnabled, self.hasNext {
-235 |                 self.playNext()
+286 |             self.saveProgress(force: true)
+287 |             if HongGuoStore.autoNextEnabled, self.hasNext {
+288 |                 self.playNext()
     |                      `- warning: call to main actor-isolated instance method 'playNext()' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
-236 |             }
-237 |         }
+289 |             }
+290 |         }
 clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]
 ==> 组装 bundle 资源
 ==> 完成: build/HongGuoAddOn.framework
-1.6M	build/HongGuoAddOn.framework
+2.0M	build/HongGuoAddOn.framework
 build/HongGuoAddOn.framework/HongGuoAddOn: Mach-O 64-bit dynamically linked shared library arm64
 导入：LiveContainer 设置 → 插件管理 → 右上角 + → 选择 HongGuoAddOn.framework，重启宿主后生效。
