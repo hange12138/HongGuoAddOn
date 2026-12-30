@@ -1,219 +1,463 @@
+==> 按钉版本取二进制资源（GuoDuo 8a07c67f6358736a5198db4f615782935f64857d）
 ==> hgcore.js 已校验（GuoDuo 8a07c67f6358736a5198db4f615782935f64857d）
 ==> 编译 Entry.m（constructor）
+==> 收集 Swift 源码
+    共 98 个 Swift 文件
 ==> 编译 Swift 源码并链接 framework 可执行文件
-Sources/Views/DanmakuOverlay.swift:82:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 80 |         }
- 81 |         .allowsHitTesting(false)
- 82 |         .onChange(of: currentTime) { now in
-    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 83 |             spawn(upTo: now)
- 84 |         }
+Sources/GuoDuo/Core/HGImageCache.swift:56:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 54 |         let k = key(url)
+ 55 |         if let hit = memory.object(forKey: k as NSString) { return hit }
+ 56 |         lock.lock()
+    |              `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 57 |         if let t = inflight[k] { lock.unlock(); return await t.value }
+ 58 |         let task = Task.detached(priority: .userInitiated) { [self] () -> UIImage? in
 
-Sources/Views/DanmakuOverlay.swift:85:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 83 |             spawn(upTo: now)
- 84 |         }
- 85 |         .onChange(of: resetKey) { _ in
-    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 86 |             bullets = []
- 87 |             nextIndex = 0
+Foundation.NSLock.lock:2:11: note: 'lock()' declared here
+1 | class NSLock {
+2 | open func lock()}
+  |           `- note: 'lock()' declared here
+3 | 
 
-Sources/Views/DanmakuOverlay.swift:90:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 88 |             lastTime = 0
- 89 |         }
- 90 |         .onChange(of: items.count) { _ in
-    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 91 |             // 本集弹幕拉回来后，从当前进度对齐，不补发已播过的。
- 92 |             nextIndex = items.firstIndex { $0.time >= currentTime } ?? items.count
+Sources/GuoDuo/Core/HGImageCache.swift:57:39: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 55 |         if let hit = memory.object(forKey: k as NSString) { return hit }
+ 56 |         lock.lock()
+ 57 |         if let t = inflight[k] { lock.unlock(); return await t.value }
+    |                                       `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 58 |         let task = Task.detached(priority: .userInitiated) { [self] () -> UIImage? in
+ 59 |             let file = directory.appendingPathComponent(k)
 
-Sources/Views/FeedView.swift:194:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
-192 |             controllerStarted = false
-193 |         }
-194 |         .onChange(of: isActive) { _ in syncPlayback() }
-    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
-195 |         .onChange(of: isNext) { _ in syncPlayback() }
-196 |         .onChange(of: scenePhase) { phase in
+Foundation.NSLock.unlock:2:11: note: 'unlock()' declared here
+1 | class NSLock {
+2 | open func unlock()}
+  |           `- note: 'unlock()' declared here
+3 | 
 
-Sources/Views/FeedView.swift:195:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
-193 |         }
-194 |         .onChange(of: isActive) { _ in syncPlayback() }
-195 |         .onChange(of: isNext) { _ in syncPlayback() }
-    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
-196 |         .onChange(of: scenePhase) { phase in
-197 |             if phase == .background, isActive {
+Sources/GuoDuo/Core/HGImageCache.swift:81:14: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 79 |         }
+ 80 |         inflight[k] = task
+ 81 |         lock.unlock()
+    |              `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 82 |         let img = await task.value
+ 83 |         lock.lock(); inflight[k] = nil; lock.unlock()
 
-Sources/Views/FeedView.swift:196:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
-194 |         .onChange(of: isActive) { _ in syncPlayback() }
-195 |         .onChange(of: isNext) { _ in syncPlayback() }
-196 |         .onChange(of: scenePhase) { phase in
-    |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
-197 |             if phase == .background, isActive {
-198 |                 controller?.pauseForBackground()
+Foundation.NSLock.unlock:2:11: note: 'unlock()' declared here
+1 | class NSLock {
+2 | open func unlock()}
+  |           `- note: 'unlock()' declared here
+3 | 
 
-Sources/Views/PlayerView.swift:313:71: warning: reference to property 'quality' in closure requires explicit use of 'self' to make capture semantics explicit; this is an error in the Swift 6 language mode
- 311 |         guard preloadTasks[vid] == nil else { return }
- 312 |         preloadTasks[vid] = Task(priority: .utility) { [weak self] in
- 313 |             _ = try? await EpisodePreparer.prepare(vid: vid, quality: quality) { _ in }
-     |                                                                       `- warning: reference to property 'quality' in closure requires explicit use of 'self' to make capture semantics explicit; this is an error in the Swift 6 language mode
- 314 |             self?.clearPreload(vid: vid)
- 315 |         }
+Sources/GuoDuo/Core/HGImageCache.swift:83:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 81 |         lock.unlock()
+ 82 |         let img = await task.value
+ 83 |         lock.lock(); inflight[k] = nil; lock.unlock()
+    |              `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 84 |         return img
+ 85 |     }
 
-Sources/Views/PlayerView.swift:346:22: warning: main actor-isolated property 'currentTime' can not be mutated from a Sendable closure
-  17 |     @Published var index: Int
-  18 |     @Published var isPlaying = false
-  19 |     @Published var currentTime: Double = 0
-     |                    `- note: mutation of this property is only permitted within the actor
-  20 |     @Published var duration: Double = 0
-  21 |     @Published var danmaku: [HGDanmakuItem] = []
-     :
- 344 |             let seconds = CMTimeGetSeconds(time)
- 345 |             if seconds.isFinite {
- 346 |                 self.currentTime = seconds
-     |                      `- warning: main actor-isolated property 'currentTime' can not be mutated from a Sendable closure
- 347 |             }
- 348 |             if let itemDuration = self.player.currentItem?.duration {
+Foundation.NSLock.lock:2:11: note: 'lock()' declared here
+1 | class NSLock {
+2 | open func lock()}
+  |           `- note: 'lock()' declared here
+3 | 
 
-Sources/Views/PlayerView.swift:351:26: warning: main actor-isolated property 'duration' can not be mutated from a Sendable closure
-  18 |     @Published var isPlaying = false
-  19 |     @Published var currentTime: Double = 0
-  20 |     @Published var duration: Double = 0
-     |                    `- note: mutation of this property is only permitted within the actor
-  21 |     @Published var danmaku: [HGDanmakuItem] = []
-  22 |     @Published var danmakuEnabled: Bool {
-     :
- 349 |                 let total = CMTimeGetSeconds(itemDuration)
- 350 |                 if total.isFinite, total > 0 {
- 351 |                     self.duration = total
-     |                          `- warning: main actor-isolated property 'duration' can not be mutated from a Sendable closure
- 352 |                 }
- 353 |             }
+Sources/GuoDuo/Core/HGImageCache.swift:83:46: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 81 |         lock.unlock()
+ 82 |         let img = await task.value
+ 83 |         lock.lock(); inflight[k] = nil; lock.unlock()
+    |                                              `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 84 |         return img
+ 85 |     }
 
-Sources/Views/PlayerView.swift:354:21: warning: main actor-isolated property 'isPlaying' can not be referenced from a Sendable closure
-  16 |     @Published var phase: Phase = .loading(progress: nil)
-  17 |     @Published var index: Int
-  18 |     @Published var isPlaying = false
-     |                    `- note: property declared here
-  19 |     @Published var currentTime: Double = 0
-  20 |     @Published var duration: Double = 0
-     :
- 352 |                 }
- 353 |             }
- 354 |             if self.isPlaying {
-     |                     `- warning: main actor-isolated property 'isPlaying' can not be referenced from a Sendable closure
- 355 |                 self.saveProgress(force: false)
- 356 |             }
+Foundation.NSLock.unlock:2:11: note: 'unlock()' declared here
+1 | class NSLock {
+2 | open func unlock()}
+  |           `- note: 'unlock()' declared here
+3 | 
 
-Sources/Views/PlayerView.swift:355:22: warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context [#ActorIsolatedCall]
- 353 |             }
- 354 |             if self.isPlaying {
- 355 |                 self.saveProgress(force: false)
-     |                      `- warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context [#ActorIsolatedCall]
- 356 |             }
- 357 |         }
-     :
- 380 |     }
- 381 | 
- 382 |     private func saveProgress(force: Bool) {
-     |                  `- note: calls to instance method 'saveProgress(force:)' from outside of its actor context are implicitly asynchronous
- 383 |         guard let episode, currentTime > 1 else { return }
- 384 |         let now = Date()
+Sources/GuoDuo/Core/HGOffline.swift:76:9: warning: main actor-isolated static property 'lock' can not be referenced from a nonisolated context; this is an error in the Swift 6 language mode
+ 48 |     /// 后台 actor（HGMediaCache）读：vid → 已下好的本地文件
+ 49 |     private nonisolated(unsafe) static var doneFiles: [String: URL] = [:]
+ 50 |     private static let lock = NSLock()
+    |                        `- note: static property declared here
+ 51 | 
+ 52 |     private init() {
+    :
+ 74 |     /// 已下好的集（不触发下载）；HGMediaCache 在播放前先问这里
+ 75 |     nonisolated static func localFile(_ vid: String) -> URL? {
+ 76 |         lock.lock(); defer { lock.unlock() }
+    |         `- warning: main actor-isolated static property 'lock' can not be referenced from a nonisolated context; this is an error in the Swift 6 language mode
+ 77 |         guard let url = doneFiles[vid], FileManager.default.fileExists(atPath: url.path) else { return nil }
+ 78 |         return url
 
-Sources/Views/PlayerView.swift:363:18: warning: main actor-isolated property 'isPlaying' can not be mutated from a Sendable closure
-  16 |     @Published var phase: Phase = .loading(progress: nil)
-  17 |     @Published var index: Int
-  18 |     @Published var isPlaying = false
-     |                    `- note: mutation of this property is only permitted within the actor
-  19 |     @Published var currentTime: Double = 0
-  20 |     @Published var duration: Double = 0
-     :
- 361 |                   let item = note.object as? AVPlayerItem,
- 362 |                   item === self.player.currentItem else { return }
- 363 |             self.isPlaying = false
-     |                  `- warning: main actor-isolated property 'isPlaying' can not be mutated from a Sendable closure
- 364 |             self.saveProgress(force: true)
- 365 |             if HongGuoStore.autoNextEnabled, self.hasNext {
+Sources/GuoDuo/Core/HGOffline.swift:76:30: warning: main actor-isolated static property 'lock' can not be referenced from a nonisolated context; this is an error in the Swift 6 language mode
+ 48 |     /// 后台 actor（HGMediaCache）读：vid → 已下好的本地文件
+ 49 |     private nonisolated(unsafe) static var doneFiles: [String: URL] = [:]
+ 50 |     private static let lock = NSLock()
+    |                        `- note: static property declared here
+ 51 | 
+ 52 |     private init() {
+    :
+ 74 |     /// 已下好的集（不触发下载）；HGMediaCache 在播放前先问这里
+ 75 |     nonisolated static func localFile(_ vid: String) -> URL? {
+ 76 |         lock.lock(); defer { lock.unlock() }
+    |                              `- warning: main actor-isolated static property 'lock' can not be referenced from a nonisolated context; this is an error in the Swift 6 language mode
+ 77 |         guard let url = doneFiles[vid], FileManager.default.fileExists(atPath: url.path) else { return nil }
+ 78 |         return url
 
-Sources/Views/PlayerView.swift:364:18: warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context [#ActorIsolatedCall]
- 362 |                   item === self.player.currentItem else { return }
- 363 |             self.isPlaying = false
- 364 |             self.saveProgress(force: true)
-     |                  `- warning: call to main actor-isolated instance method 'saveProgress(force:)' in a synchronous nonisolated context [#ActorIsolatedCall]
- 365 |             if HongGuoStore.autoNextEnabled, self.hasNext {
- 366 |                 self.playNext()
-     :
- 380 |     }
- 381 | 
- 382 |     private func saveProgress(force: Bool) {
-     |                  `- note: calls to instance method 'saveProgress(force:)' from outside of its actor context are implicitly asynchronous
- 383 |         guard let episode, currentTime > 1 else { return }
- 384 |         let now = Date()
+Sources/GuoDuo/Player/DYDanmakuSupport.swift:237:17: warning: initialization of immutable value 'lanes' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+235 |                 : DYDanmakuPolicy.region(height: g.size.height, topInset: topInset, density: density)
+236 |             // 字号变大后轨道变高：按新行高重算这块区域能放几条轨道
+237 |             let lanes = min(density.maxLanes, Int(max(0, (region.bottom - region.top) / DYDanmakuStyle.laneHeight)))
+    |                 `- warning: initialization of immutable value 'lanes' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+238 |             let placement = DYDanmakuPolicy.Placement(rawValue: placementRaw) ?? .top
+239 |             // 非半折叠时「中部 / 下部」在整块视频的上 88% 里排；默认「顶部」保持原来的区域
 
-Sources/Views/PlayerView.swift:365:51: warning: main actor-isolated property 'hasNext' can not be referenced from a Sendable closure
-  73 |     }
-  74 |     var hasPrevious: Bool { previousPlayableIndex != nil }
-  75 |     var hasNext: Bool { nextPlayableIndex != nil }
-     |         `- note: property declared here
-  76 | 
-  77 |     // MARK: - 生命周期
-     :
- 363 |             self.isPlaying = false
- 364 |             self.saveProgress(force: true)
- 365 |             if HongGuoStore.autoNextEnabled, self.hasNext {
-     |                                                   `- warning: main actor-isolated property 'hasNext' can not be referenced from a Sendable closure
- 366 |                 self.playNext()
- 367 |             }
+Sources/GuoDuo/Player/DYDuoLayout.swift:30:29: error: value of type 'GeometryProxy' has no member 'reservedRegions'
+ 28 |         guard DYDuoMetrics.foldIsActive(geo) else { return nil }
+ 29 |         guard #available(iOS 27.1, *) else { return nil }
+ 30 |         let divisions = geo.reservedRegions(kind: .division).map {
+    |                             `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
+ 31 |             DYLiveDivision(frame: $0.frame, isActive: $0.isActive)
+ 32 |         }
 
-Sources/Views/PlayerView.swift:366:22: warning: call to main actor-isolated instance method 'playNext()' in a synchronous nonisolated context [#ActorIsolatedCall]
- 203 |     }
- 204 | 
- 205 |     func playNext() {
-     |          `- note: calls to instance method 'playNext()' from outside of its actor context are implicitly asynchronous
- 206 |         guard let target = nextPlayableIndex else { return }
- 207 |         load(index: target, startAt: 0)
-     :
- 364 |             self.saveProgress(force: true)
- 365 |             if HongGuoStore.autoNextEnabled, self.hasNext {
- 366 |                 self.playNext()
-     |                      `- warning: call to main actor-isolated instance method 'playNext()' in a synchronous nonisolated context [#ActorIsolatedCall]
- 367 |             }
- 368 |         }
+Sources/GuoDuo/Player/DYDuoLayout.swift:30:52: error: cannot infer contextual base in reference to member 'division'
+ 28 |         guard DYDuoMetrics.foldIsActive(geo) else { return nil }
+ 29 |         guard #available(iOS 27.1, *) else { return nil }
+ 30 |         let divisions = geo.reservedRegions(kind: .division).map {
+    |                                                    `- error: cannot infer contextual base in reference to member 'division'
+ 31 |             DYLiveDivision(frame: $0.frame, isActive: $0.isActive)
+ 32 |         }
 
-Sources/Views/PlayerView.swift:508:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 506 |             setFullscreen(false)
- 507 |         }
- 508 |         .onChange(of: scenePhase) { phase in
-     |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 509 |             if phase == .background {
- 510 |                 controller.pauseForBackground()
+Sources/GuoDuo/Player/DYDuoLayout.swift:49:27: error: value of type 'GeometryProxy' has no member 'reservedRegions'
+ 47 |         guard #available(iOS 27.1, *) else { return 0 }
+ 48 |         var inset: CGFloat = 0
+ 49 |         for region in geo.reservedRegions(kind: .occlusion) where region.isActive {
+    |                           `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
+ 50 |             let f = region.frame
+ 51 |             guard f.width > 1, f.height > 1, f.intersects(pane), f.midX > pane.midX else { continue }
 
-Sources/Views/PlayerView.swift:513:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 511 |             }
- 512 |         }
- 513 |         .onChange(of: controller.index) { _ in
-     |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 514 |             // 上滑/下滑/选集/自动下一集统一走这里提示集数。
- 515 |             showEpisodeToast()
+Sources/GuoDuo/Player/DYDuoLayout.swift:49:50: error: cannot infer contextual base in reference to member 'occlusion'
+ 47 |         guard #available(iOS 27.1, *) else { return 0 }
+ 48 |         var inset: CGFloat = 0
+ 49 |         for region in geo.reservedRegions(kind: .occlusion) where region.isActive {
+    |                                                  `- error: cannot infer contextual base in reference to member 'occlusion'
+ 50 |             let f = region.frame
+ 51 |             guard f.width > 1, f.height > 1, f.intersects(pane), f.midX > pane.midX else { continue }
 
-Sources/Views/PlayerView.swift:517:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 515 |             showEpisodeToast()
- 516 |         }
- 517 |         .onChange(of: controller.isPlaying) { playing in
-     |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 518 |             if playing {
- 519 |                 scheduleControlsAutoHide()
+Sources/GuoDuo/Player/DYDuoLayout.swift:136:46: error: value of type 'GeometryProxy' has no member 'reservedRegions'
+134 |         #endif
+135 |         if #available(iOS 27.1, *) {
+136 |             return canUseFoldLayout && proxy.reservedRegions(kind: .division).contains { $0.isActive }
+    |                                              `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
+137 |         }
+138 |         return false
 
-Sources/Views/PlayerView.swift:525:10: warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 523 |             }
- 524 |         }
- 525 |         .onChange(of: sheet) { open in
-     |          `- warning: 'onChange(of:perform:)' was deprecated in iOS 17.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
- 526 |             if open != nil {
- 527 |                 hideControlsWork?.cancel()
+Sources/GuoDuo/Player/DYDuoLayout.swift:136:69: error: cannot infer contextual base in reference to member 'division'
+134 |         #endif
+135 |         if #available(iOS 27.1, *) {
+136 |             return canUseFoldLayout && proxy.reservedRegions(kind: .division).contains { $0.isActive }
+    |                                                                     `- error: cannot infer contextual base in reference to member 'division'
+137 |         }
+138 |         return false
 
-[#ActorIsolatedCall]: <https://docs.swift.org/compiler/documentation/diagnostics/actor-isolated-call>
-[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
-clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]
-==> 组装 bundle 资源
-==> 完成: build/HongGuoAddOn.framework
-2.7M	build/HongGuoAddOn.framework
-build/HongGuoAddOn.framework/HongGuoAddOn: Mach-O 64-bit dynamically linked shared library arm64
-导入：LiveContainer 设置 → 插件管理 → 右上角 + → 选择 HongGuoAddOn.framework，重启宿主后生效。
+Sources/GuoDuo/Player/DYDuoLayout.swift:147:24: error: value of type 'GeometryProxy' has no member 'reservedRegions'
+145 |         let w = proxy.size.width
+146 |         var shift: CGFloat = 0
+147 |         for r in proxy.reservedRegions(kind: .occlusion) where r.isActive {
+    |                        `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
+148 |             let f = r.frame
+149 |             guard f.height > 1, f.width > 1 else { continue }
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:147:47: error: cannot infer contextual base in reference to member 'occlusion'
+145 |         let w = proxy.size.width
+146 |         var shift: CGFloat = 0
+147 |         for r in proxy.reservedRegions(kind: .occlusion) where r.isActive {
+    |                                               `- error: cannot infer contextual base in reference to member 'occlusion'
+148 |             let f = r.frame
+149 |             guard f.height > 1, f.width > 1 else { continue }
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:221:68: error: type 'ToolbarPlacement' has no member 'statusBar'
+219 |     func dyCommentStatusVisibility(hidden: Bool) -> some View {
+220 |         if #available(iOS 27.0, *) {
+221 |             toolbarVisibility(hidden ? .hidden : .automatic, for: .statusBar)
+    |                                                                    `- error: type 'ToolbarPlacement' has no member 'statusBar'
+222 |         } else {
+223 |             self
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:393:43: error: value of type 'Self' has no member 'toolbarVerticalBehavior'
+391 | extension View {
+392 |     @ViewBuilder func dyDisableVerticalToolbar() -> some View {
+393 |         if #available(iOS 27.1, *) { self.toolbarVerticalBehavior(.disabled) }
+    |                                           `- error: value of type 'Self' has no member 'toolbarVerticalBehavior'
+394 |         else { self }
+395 |     }
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:393:68: error: cannot infer contextual base in reference to member 'disabled'
+391 | extension View {
+392 |     @ViewBuilder func dyDisableVerticalToolbar() -> some View {
+393 |         if #available(iOS 27.1, *) { self.toolbarVerticalBehavior(.disabled) }
+    |                                                                    `- error: cannot infer contextual base in reference to member 'disabled'
+394 |         else { self }
+395 |     }
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:424:18: error: value of type 'some View' has no member 'onHingeChange'
+422 |                     return width < DYDuoMetrics.legacyWideMin || width < height
+423 |                 } action: { compactWindow = $0 }
+424 |                 .onHingeChange { _, context in
+    |                  `- error: value of type 'some View' has no member 'onHingeChange'
+425 |                     closed = context.hinge?.status == .closed
+426 |                     DYDuoMetrics.hingeClosedNow = closed
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:485:29: error: value of type 'GeometryProxy' has no member 'reservedRegions'
+483 |         var box = local
+484 |         var acc = CGSize.zero
+485 |         for region in proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
+    |                             `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
+486 |             let d = clear(box, region.frame, preferDown: true, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
+487 |             acc.width += d.width
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:485:52: error: cannot infer contextual base in reference to member 'occlusion'
+483 |         var box = local
+484 |         var acc = CGSize.zero
+485 |         for region in proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
+    |                                                    `- error: cannot infer contextual base in reference to member 'occlusion'
+486 |             let d = clear(box, region.frame, preferDown: true, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
+487 |             acc.width += d.width
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:485:89: error: cannot infer contextual base in reference to member 'fixed'
+483 |         var box = local
+484 |         var acc = CGSize.zero
+485 |         for region in proxy.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
+    |                                                                                         `- error: cannot infer contextual base in reference to member 'fixed'
+486 |             let d = clear(box, region.frame, preferDown: true, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
+487 |             acc.width += d.width
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:491:29: error: value of type 'GeometryProxy' has no member 'reservedRegions'
+489 |             box = box.offsetBy(dx: d.width, dy: d.height)
+490 |         }
+491 |         for region in proxy.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
+    |                             `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
+492 |             let d = clear(box, region.frame, preferDown: false, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
+493 |             acc.width += d.width
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:491:52: error: cannot infer contextual base in reference to member 'division'
+489 |             box = box.offsetBy(dx: d.width, dy: d.height)
+490 |         }
+491 |         for region in proxy.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
+    |                                                    `- error: cannot infer contextual base in reference to member 'division'
+492 |             let d = clear(box, region.frame, preferDown: false, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
+493 |             acc.width += d.width
+
+Sources/GuoDuo/Player/DYDuoLayout.swift:491:88: error: cannot infer contextual base in reference to member 'fixed'
+489 |             box = box.offsetBy(dx: d.width, dy: d.height)
+490 |         }
+491 |         for region in proxy.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed) where region.isActive && region.frame.intersects(box) {
+    |                                                                                        `- error: cannot infer contextual base in reference to member 'fixed'
+492 |             let d = clear(box, region.frame, preferDown: false, railEdge: railEdge, layoutDirection: layoutDirection, verticalSpace: verticalSpace.map { ($0.lowerBound - acc.height)...($0.upperBound - acc.height) })
+493 |             acc.width += d.width
+
+Sources/GuoDuo/Player/HGCameraRing.swift:23:20: error: value of type 'GeometryProxy' has no member 'reservedRegions'
+ 21 |     @MainActor static func statusPill(in g: GeometryProxy) -> Hole? {
+ 22 |         guard isInner(g.size), #available(iOS 27.1, *) else { return nil }
+ 23 |         for r in g.reservedRegions(kind: .occlusion) where r.isActive {
+    |                    `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
+ 24 |             let f = r.frame
+ 25 |             guard f.minY < 10, f.midX > g.size.width / 2, f.width >= 70, f.width < 200, f.height >= 70, f.height < 200 else { continue }
+
+Sources/GuoDuo/Player/HGCameraRing.swift:23:43: error: cannot infer contextual base in reference to member 'occlusion'
+ 21 |     @MainActor static func statusPill(in g: GeometryProxy) -> Hole? {
+ 22 |         guard isInner(g.size), #available(iOS 27.1, *) else { return nil }
+ 23 |         for r in g.reservedRegions(kind: .occlusion) where r.isActive {
+    |                                           `- error: cannot infer contextual base in reference to member 'occlusion'
+ 24 |             let f = r.frame
+ 25 |             guard f.minY < 10, f.midX > g.size.width / 2, f.width >= 70, f.width < 200, f.height >= 70, f.height < 200 else { continue }
+
+Sources/GuoDuo/Player/HGCameraRing.swift:39:24: error: value of type 'GeometryProxy' has no member 'reservedRegions'
+ 37 |         if #available(iOS 27.1, *) {
+ 38 |             // Duo 外屏：系统给出前摄挖孔（小圆，约 37pt）；同时给的整条状态栏竖带太大，跳过
+ 39 |             for r in g.reservedRegions(kind: .occlusion) where r.isActive {
+    |                        `- error: value of type 'GeometryProxy' has no member 'reservedRegions'
+ 40 |                 let f = r.frame
+ 41 |                 if f.width > 8, f.height > 8, f.width < 70, f.height < 70, f.intersects(bounds) {
+
+Sources/GuoDuo/Player/HGCameraRing.swift:39:47: error: cannot infer contextual base in reference to member 'occlusion'
+ 37 |         if #available(iOS 27.1, *) {
+ 38 |             // Duo 外屏：系统给出前摄挖孔（小圆，约 37pt）；同时给的整条状态栏竖带太大，跳过
+ 39 |             for r in g.reservedRegions(kind: .occlusion) where r.isActive {
+    |                                               `- error: cannot infer contextual base in reference to member 'occlusion'
+ 40 |                 let f = r.frame
+ 41 |                 if f.width > 8, f.height > 8, f.width < 70, f.height < 70, f.intersects(bounds) {
+
+Sources/GuoDuo/Player/HGEpisodePlayer.swift:135:31: warning: capture of 'e' with non-Sendable type 'AVAudioEngine?' in a '@Sendable' closure [#SendableClosureCaptures]
+ 133 |             nc.addObserver(forName: .AVAudioEngineConfigurationChange, object: e, queue: nil) { [weak e] _ in
+ 134 |                 Task { @MainActor in
+ 135 |                     guard let e, engine === e else { return }
+     |                               `- warning: capture of 'e' with non-Sendable type 'AVAudioEngine?' in a '@Sendable' closure [#SendableClosureCaptures]
+ 136 |                     stop()
+ 137 |                     reconcileRoute()
+
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.5.sdk/System/Library/Frameworks/AVFAudio.framework/Headers/AVAudioEngine.h:161:12: note: class 'AVAudioEngine' does not conform to the 'Sendable' protocol
+159 | */
+160 | API_AVAILABLE(macos(10.10), ios(8.0), watchos(2.0), tvos(9.0))
+161 | @interface AVAudioEngine : NSObject {
+    |            `- note: class 'AVAudioEngine' does not conform to the 'Sendable' protocol
+162 | @private
+163 | 	void *_impl;
+
+Sources/GuoDuo/Player/HGEpisodePlayer.swift:2:1: warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'AVFAudio'
+   1 | import SwiftUI
+   2 | import AVKit
+     | `- warning: add '@preconcurrency' to suppress 'Sendable'-related warnings from module 'AVFAudio'
+   3 | import MediaPlayer
+   4 | import Observation
+
+Sources/GuoDuo/Player/HGPlayerScreen.swift:805:13: warning: initialization of immutable value 'fit' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+ 803 |         // 矮屏（外屏横屏只有 ~466pt 高）：菜单栏整列放不下会顶出屏幕上沿 →
+ 804 |         // 先把栏底的 56 让出来（栏往下移），还不够再整列等比缩小，保证返回键到「更多」全在屏内
+ 805 |         let fit = railFit(backOnRail: backOnRail)
+     |             `- warning: initialization of immutable value 'fit' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+ 806 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
+ 807 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
+
+Sources/GuoDuo/Player/HGPlayerScreen.swift:807:13: warning: initialization of immutable value 'push' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+ 805 |         let fit = railFit(backOnRail: backOnRail)
+ 806 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
+ 807 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
+     |             `- warning: initialization of immutable value 'push' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+ 808 |         return ZStack(alignment: .bottom) {
+ 809 |             VStack(spacing: 0) {
+
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1190:123: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1188 |             if session.series.source == .hongguo {
+1189 |                 DYTikTokBarButton(icon: "heart.fill",
+1190 |                                   text: HGRailMemo.text("likes", stat?.likes.map { DDMedia.count($0 + (liked ? 1 : 0)) }) ?? "点赞",
+     |                                                                                                                           `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1191 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
+1192 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
+
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1193:104: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1191 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
+1192 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
+1193 |                                   text: HGRailMemo.text("comments", stat?.comments.map(DDMedia.count)) ?? "评论",
+     |                                                                                                        `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1194 |                                   tint: locked ? .white.opacity(0.45) : .white, id: "hg.rail.comments", name: "评论") {
+1195 |                     if locked { showCommentTip() } else { showComments = true }
+
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1199:131: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1197 |             }
+1198 |             DYTikTokBarButton(icon: "star.fill",
+1199 |                               text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }) ?? "收藏",
+     |                                                                                                                                   `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1200 |                               tint: fav ? DDMedia.warning : .white, id: "hg.rail.favorite", name: "收藏") { library.toggleFavorite(session.series) }
+1201 |             DYTikTokBarButton(icon: "square.stack.fill", text: "第\(session.episode.number)集",
+
+Sources/GuoDuo/TVKit/DTVPlazaView.swift:418:17: warning: main actor-isolated property 'sending' can not be mutated from a nonisolated context
+232 |     @State private var loadError: String?
+233 |     @State private var wall = DTVWallpaperModel()
+234 |     @State private var sending: (text: String, progress: Double)?
+    |                        `- note: mutation of this property is only permitted within the actor
+235 |     /// 正在下载到手机，可以取消
+236 |     @State private var saving: Task<Void, Never>?
+    :
+416 |             }
+417 |             func show(_ t: String) -> @Sendable (Double) -> Void {
+418 |                 sending = (t, 0)
+    |                 `- warning: main actor-isolated property 'sending' can not be mutated from a nonisolated context
+419 |                 return { p in Task { @MainActor in if sending?.text == t { sending = (t, p) } } }
+420 |             }
+
+Sources/GuoDuo/TVKit/DTVPlazaView.swift:586:66: error: cannot find 'FCPickedMovie' in scope
+584 |         do {
+585 |             if p.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+586 |                 guard let m = try await p.loadTransferable(type: FCPickedMovie.self) else { throw DTVPlaza.Failure(errorDescription: "视频读不出来，换一段试试") }
+    |                                                                  `- error: cannot find 'FCPickedMovie' in scope
+587 |                 defer { try? FileManager.default.removeItem(at: m.url) }
+588 |                 ready = try await DTVPlaza.prepareVideo(m.url) { v in Task { @MainActor in if working != nil { working = ("正在处理视频…", v) } } }
+
+Sources/GuoDuo/TVKit/DTVPlazaView.swift:586:43: error: generic parameter 'T' could not be inferred
+584 |         do {
+585 |             if p.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+586 |                 guard let m = try await p.loadTransferable(type: FCPickedMovie.self) else { throw DTVPlaza.Failure(errorDescription: "视频读不出来，换一段试试") }
+    |                                           `- error: generic parameter 'T' could not be inferred
+587 |                 defer { try? FileManager.default.removeItem(at: m.url) }
+588 |                 ready = try await DTVPlaza.prepareVideo(m.url) { v in Task { @MainActor in if working != nil { working = ("正在处理视频…", v) } } }
+
+_PhotosUI_SwiftUI.PhotosPickerItem.loadTransferable:2:13: note: in call to function 'loadTransferable(type:)'
+1 | struct PhotosPickerItem {
+2 | public func loadTransferable<T>(type: T.Type) async throws -> sending T? where T : Transferable}
+  |             `- note: in call to function 'loadTransferable(type:)'
+3 | 
+
+Sources/GuoDuo/TVKit/DTVWallpaperView.swift:110:73: error: cannot find 'FCPickedMovie' in scope
+108 |                 let show = use && i == items.count - 1
+109 |                 if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+110 |                     guard let m = try await item.loadTransferable(type: FCPickedMovie.self) else { throw DTVAerialError.refused }
+    |                                                                         `- error: cannot find 'FCPickedMovie' in scope
+111 |                     defer { try? FileManager.default.removeItem(at: m.url) }
+112 |                     let ext = m.url.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
+
+Sources/GuoDuo/TVKit/DTVWallpaperView.swift:110:50: error: generic parameter 'T' could not be inferred
+108 |                 let show = use && i == items.count - 1
+109 |                 if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+110 |                     guard let m = try await item.loadTransferable(type: FCPickedMovie.self) else { throw DTVAerialError.refused }
+    |                                                  `- error: generic parameter 'T' could not be inferred
+111 |                     defer { try? FileManager.default.removeItem(at: m.url) }
+112 |                     let ext = m.url.pathExtension.lowercased() == "mp4" ? "mp4" : "mov"
+
+_PhotosUI_SwiftUI.PhotosPickerItem.loadTransferable:2:13: note: in call to function 'loadTransferable(type:)'
+1 | struct PhotosPickerItem {
+2 | public func loadTransferable<T>(type: T.Type) async throws -> sending T? where T : Transferable}
+  |             `- note: in call to function 'loadTransferable(type:)'
+3 | 
+
+Sources/GuoDuo/UI/HGDetailView.swift:70:102: warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'play' to suppress this warning [#TrailingClosureMatching]
+ 68 |                 HGDetailTabletop(series: resolvedSeries, detail: detail, crease: crease,
+ 69 |                                  current: library.progress(for: series.id)?.episodeIndex,
+ 70 |                                  resumeTitle: continueTitle, backToVideo: onPlay != nil || fromFeed) { start(at: $0, resume: $1) }
+    |                                                                                                      `- warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'play' to suppress this warning [#TrailingClosureMatching]
+ 71 |             } else {
+ 72 |                 regular
+
+Sources/GuoDuo/UI/HGTabletop.swift:127:8: note: 'init(series:detail:crease:current:resumeTitle:play:backToVideo:)' declared here
+125 | 
+126 | /// 详情页桌面姿态：上影片信息，下选集
+127 | struct HGDetailTabletop: View {
+    |        `- note: 'init(series:detail:crease:current:resumeTitle:play:backToVideo:)' declared here
+128 |     let series: HGSeries
+129 |     let detail: HGDetail?
+
+Sources/GuoDuo/UI/HGMineView.swift:410:30: error: cannot pass function of type '() async throws -> [HGCloudHistoryRow]' to parameter expecting synchronous function type
+ 408 |         account = st
+ 409 |         guard account?.signedIn == true else { cloud = []; cloudFavorites = []; reserved = []; info = nil; return }
+ 410 |         async let h = Result { try await HGAPI.cloudHistoryAll() }
+     |                              |     `- note: 'async' inferred from asynchronous operation used here
+     |                              `- error: cannot pass function of type '() async throws -> [HGCloudHistoryRow]' to parameter expecting synchronous function type
+ 411 |         async let f = Result { try await HGAPI.cloudFavorites() }
+ 412 |         async let i = try? HGAPI.accountInfo()
+
+Sources/GuoDuo/UI/HGMineView.swift:411:30: error: cannot pass function of type '() async throws -> [HGCloudFavorite]' to parameter expecting synchronous function type
+ 409 |         guard account?.signedIn == true else { cloud = []; cloudFavorites = []; reserved = []; info = nil; return }
+ 410 |         async let h = Result { try await HGAPI.cloudHistoryAll() }
+ 411 |         async let f = Result { try await HGAPI.cloudFavorites() }
+     |                              |     `- note: 'async' inferred from asynchronous operation used here
+     |                              `- error: cannot pass function of type '() async throws -> [HGCloudFavorite]' to parameter expecting synchronous function type
+ 412 |         async let i = try? HGAPI.accountInfo()
+ 413 |         async let r = try? HGAPI.reservations()
+
+Sources/GuoDuo/UI/HGTabletop.swift:222:107: warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'onBack' to suppress this warning [#TrailingClosureMatching]
+ 61 | 
+ 62 | /// 下半屏标题行：「选集 · 共 N 集」+ 右侧续播
+ 63 | private struct HGEpisodeHeader: View {
+    |                `- note: 'init(count:resume:onResume:onBack:)' declared here
+ 64 |     let count: Int
+ 65 |     var resume: String?
+    :
+220 |                     .accessibilityIdentifier("hg.tabletop.info")
+221 |                     HGEpisodeHeader(count: d.episodes.count,
+222 |                                     resume: p.map { "续播第 \($0.episodeIndex + 1) 集" } ?? "播放") { play(s, d, p?.episodeIndex ?? 0, resume: true) }
+    |                                                                                               `- warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'onBack' to suppress this warning [#TrailingClosureMatching]
+223 |                     HGEpisodeGrid(episodes: d.episodes, current: p?.episodeIndex, watched: HGLibrary.shared.watchedEpisodes(s.id)) { play(s, d, $0, resume: $0 == p?.episodeIndex) }
+224 |                 } else if let detailError {
+
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+[#TrailingClosureMatching]: <https://docs.swift.org/compiler/documentation/diagnostics/trailing-closure-matching>
