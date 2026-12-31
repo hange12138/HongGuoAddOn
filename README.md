@@ -54,3 +54,5 @@ GuoDuo（https://github.com/81199000/GuoDuo ，GPL-3.0）。
 与红果短剧 / 字节跳动、西饭、河马及任何内容方没有任何隶属、
 合作或授权关系，不存储、不提供任何视频内容，片源均来自各
 平台接口。仅供个人学习使用。
+
+构建：GitHub Actions（macos-26-intel），产物见 Actions artifact。
