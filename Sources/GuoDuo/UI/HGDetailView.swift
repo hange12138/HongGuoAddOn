@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 剧详情入口。选季在本页内原地切换，不再往导航栈里压新的详情：
 /// 栈里同时有「条件式」和「按值」两种去向时，每压一层前面的详情会被整个重建、重复请求，选季没反应还越点越卡
@@ -76,12 +77,29 @@ private struct HGDetailBody: View {
         // 从视频进来的详情（播放页 / 推荐页）：双指左滑或右滑 = 回视频接着放。半折叠和展开都管
         .overlay { if onPlay != nil || fromFeed { HGTwoFingerSwipeCatcher { dismiss() }.allowsHitTesting(false) } }
         .navigationBarTitleDisplayMode(.inline)
-        // 返回键不用系统导航栏的：iOS 26 导航栏玻璃钮在侧滑返回转场中
-        // 会被导航栏自身的 frame/标题 morph 动画单独往左拽（果多原版也有，
-        // toolbarRole(.editor) 去标题没修好）。藏掉导航栏，返回键改页面内
-        // overlay 固定位置（见 regular），转场时跟页面一起动、不单独左移；
-        // 只藏栏不藏返回键，系统侧滑返回手势照常。
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        // 返回键留在导航栏内（系统行为：侧滑返回时导航栏共享、按钮原地
+        // 不跟页面内容移动），但不用系统返回键：它在转场中会跟上一页标题
+        // 做 morph、被单独往左拽（果多原版也有，toolbarRole(.editor) 没修好）。
+        // 自定义 leftBarButtonItem 玻璃圆钮没有标题 morph，转场中原地淡出。
+        // 藏系统返回键会让 SwiftUI 关掉侧滑返回，靠 HGDetailPopGestureEnabler
+        // 把手势代理接回来（栈深 >1 才放行）。
+        .navigationBarBackButtonHidden(true)
+        .toolbarVisibility(.visible, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.system(size: 17, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
+                        .ddGlassCircle()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("返回")
+                .accessibilityIdentifier("hg.detail.back")
+            }
+        }
+        .background { HGDetailPopGestureEnabler() }
         .task { HGTrace.log("ui 打开详情 \(series.series_title)"); if detail == nil { await load() } }
         .task { if !seasonSeed.isEmpty { seasons = seasonSeed }; await loadExtras() }
 
@@ -185,21 +203,6 @@ private struct HGDetailBody: View {
                 }
             }
             .padding()
-        }
-        // 给 overlay 返回键让出原来导航栏的高度，静止布局与之前一致
-        .safeAreaInset(edge: .top) { Color.clear.frame(height: 44) }
-        .overlay(alignment: .topLeading) {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.backward")
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-                    .ddGlassCircle()
-            }
-            .buttonStyle(.plain)
-            .padding(.leading, 16)
-            .accessibilityLabel("返回")
-            .accessibilityIdentifier("hg.detail.back")
         }
     }
 
@@ -493,3 +496,56 @@ struct HGReviewsScreen: View {
 
 /// 剧评页路由（跟剧集详情一样走根导航栈的 value 导航）
 struct HGReviewsRoute: Hashable { let seriesID: String; let title: String }
+
+/// 藏系统返回键后 SwiftUI 会关掉侧滑返回：把所在导航控制器的
+/// interactivePop 手势代理接过来，栈深 >1 放行、根页不放行；
+/// 离开详情页恢复原代理，不影响同栈其它页面。
+private struct HGDetailPopGestureEnabler: UIViewRepresentable {
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> UIView { UIView() }
+    func updateUIView(_ uiView: UIView, context: Context) {
+        let coordinator = context.coordinator
+        DispatchQueue.main.async { coordinator.attach(from: uiView) }
+    }
+    static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        private weak var nav: UINavigationController?
+        private weak var originalDelegate: UIGestureRecognizerDelegate?
+        private var attached = false
+
+        func attach(from view: UIView) {
+            guard let found = Self.navigationController(from: view),
+                  let gesture = found.interactivePopGestureRecognizer else { return }
+            if nav !== found { detach(); nav = found }
+            if !attached {
+                originalDelegate = gesture.delegate
+                attached = true
+            }
+            gesture.delegate = self
+            gesture.isEnabled = true
+        }
+
+        func detach() {
+            guard attached, let gesture = nav?.interactivePopGestureRecognizer,
+                  gesture.delegate === self else { attached = false; return }
+            gesture.delegate = originalDelegate
+            attached = false
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            (nav?.viewControllers.count ?? 0) > 1
+        }
+
+        private static func navigationController(from view: UIView) -> UINavigationController? {
+            var responder: UIResponder? = view
+            while let r = responder {
+                if let vc = r as? UIViewController, let nav = vc.navigationController { return nav }
+                responder = r.next
+            }
+            return nil
+        }
+    }
+}
