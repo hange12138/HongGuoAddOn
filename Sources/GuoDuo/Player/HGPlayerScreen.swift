@@ -282,6 +282,11 @@ struct HGPlayerScreen: View {
                         HGDetailView(series: session.series, onPlay: { playFromDetail($0) })
                     }
             }
+            // 左缘右滑返回：整页（含黑底和菜单层）跟手右移，cover 背景透明
+            // 露出上一页，像系统导航 pop。旧版只移分页层、黑底不动，所以黑屏；
+            // 松手 dismiss 又走 cover 默认下滑动画，界面往下跑。
+            .offset(x: edgeOffset)
+            .shadow(color: .black.opacity(edgeOffset > 0 ? 0.35 : 0), radius: 16, x: -6)
         } else {
             playerBody
         }
@@ -654,7 +659,6 @@ struct HGPlayerScreen: View {
             }
             .ignoresSafeArea()
             .background(Color.black)
-            .offset(x: edgeOffset)
             // 翻页即切集：下一集的播放器早已挂在它那一页上，切集只是转正，不拆不装
             .onChange(of: page) { _, p in
                 guard let p, p != session.index else { return }
@@ -769,7 +773,13 @@ struct HGPlayerScreen: View {
                     onSeekEnded: { if seeking { session.seek(to: seekPreview); seeking = false; session.endPreview() } },
                     onEdgeChanged: { if feed == nil { edgeOffset = $0 } },
                     onEdgeEnded: { dx, v, w in
-                        if feed == nil, dx > w * 0.3 || v > 800 { dismiss() } else { withAnimation(.spring(duration: 0.25)) { edgeOffset = 0 } }
+                        if feed == nil, dx > w * 0.3 || v > 800 {
+                            // 过阈值：整页滑出屏幕再无动画 dismiss，不走 cover 下滑
+                            withAnimation(.easeOut(duration: 0.25)) { edgeOffset = w } completion: {
+                                var t = Transaction(); t.disablesAnimations = true
+                                withTransaction(t) { dismiss() }
+                            }
+                        } else { withAnimation(.spring(duration: 0.25)) { edgeOffset = 0 } }
                     },
                     verticalFirst: true,
                     onPinchBegan: {},

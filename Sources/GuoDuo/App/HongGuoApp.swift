@@ -247,7 +247,9 @@ struct HGRootView: View {
             }
             // 统一通知：新通知打开 App 弹一次（屏幕上有更新提示 / 播放器时先不弹）
             .modifier(ODNoticeHost(accent: HGTheme.accent))
-            .fullScreenCover(item: $router.player) { HGPlayerScreen(request: $0) }
+            // 播放页左缘右滑要露出上一页（系统式返回）：cover 背景透明，
+            // 播放页整页跟手右移；不透明时拖动只露黑底
+            .fullScreenCover(item: $router.player) { HGPlayerScreen(request: $0).presentationBackground(.clear) }
             .onChange(of: tab) { _, t in router.currentTab = t; HGTrace.log("ui 切到 \(t.rawValue)") }
             .onChange(of: router.tabRequest) { _, t in
                 if let t { tab = t; router.tabRequest = nil }

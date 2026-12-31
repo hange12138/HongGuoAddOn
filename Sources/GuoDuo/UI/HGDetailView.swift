@@ -76,11 +76,12 @@ private struct HGDetailBody: View {
         // 从视频进来的详情（播放页 / 推荐页）：双指左滑或右滑 = 回视频接着放。半折叠和展开都管
         .overlay { if onPlay != nil || fromFeed { HGTwoFingerSwipeCatcher { dismiss() }.allowsHitTesting(false) } }
         .navigationBarTitleDisplayMode(.inline)
-        // 返回键只留箭头不带上一页标题：带标题时侧滑返回转场中
-        // 标题收起会把返回按钮往左拽（果多原版也有这毛病）
-        .toolbarRole(.editor)
-        // 发现页把导航栏藏了（官方剧场排版），详情要显示回来，不然没有返回键
-        .toolbarVisibility(.visible, for: .navigationBar)
+        // 返回键不用系统导航栏的：iOS 26 导航栏玻璃钮在侧滑返回转场中
+        // 会被导航栏自身的 frame/标题 morph 动画单独往左拽（果多原版也有，
+        // toolbarRole(.editor) 去标题没修好）。藏掉导航栏，返回键改页面内
+        // overlay 固定位置（见 regular），转场时跟页面一起动、不单独左移；
+        // 只藏栏不藏返回键，系统侧滑返回手势照常。
+        .toolbarVisibility(.hidden, for: .navigationBar)
         .task { HGTrace.log("ui 打开详情 \(series.series_title)"); if detail == nil { await load() } }
         .task { if !seasonSeed.isEmpty { seasons = seasonSeed }; await loadExtras() }
 
@@ -184,6 +185,21 @@ private struct HGDetailBody: View {
                 }
             }
             .padding()
+        }
+        // 给 overlay 返回键让出原来导航栏的高度，静止布局与之前一致
+        .safeAreaInset(edge: .top) { Color.clear.frame(height: 44) }
+        .overlay(alignment: .topLeading) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.backward")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+                    .ddGlassCircle()
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 16)
+            .accessibilityLabel("返回")
+            .accessibilityIdentifier("hg.detail.back")
         }
     }
 
