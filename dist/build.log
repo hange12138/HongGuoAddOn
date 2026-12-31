@@ -151,29 +151,29 @@ Sources/GuoDuo/Player/HGPlayerScreen.swift:810:13: warning: initialization of im
  811 |         return ZStack(alignment: .bottom) {
  812 |             VStack(spacing: 0) {
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:1377:123: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1375 |             if session.series.source == .hongguo {
-1376 |                 DYTikTokBarButton(icon: "heart.fill",
-1377 |                                   text: HGRailMemo.text("likes", stat?.likes.map { DDMedia.count($0 + (liked ? 1 : 0)) }) ?? "点赞",
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1380:123: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1378 |             if session.series.source == .hongguo {
+1379 |                 DYTikTokBarButton(icon: "heart.fill",
+1380 |                                   text: HGRailMemo.text("likes", stat?.likes.map { DDMedia.count($0 + (liked ? 1 : 0)) }) ?? "点赞",
      |                                                                                                                           `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1378 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
-1379 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
+1381 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
+1382 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:1380:104: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1378 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
-1379 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
-1380 |                                   text: HGRailMemo.text("comments", stat?.comments.map(DDMedia.count)) ?? "评论",
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1383:104: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1381 |                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
+1382 |                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
+1383 |                                   text: HGRailMemo.text("comments", stat?.comments.map(DDMedia.count)) ?? "评论",
      |                                                                                                        `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1381 |                                   tint: locked ? .white.opacity(0.45) : .white, id: "hg.rail.comments", name: "评论") {
-1382 |                     if locked { showCommentTip() } else { showComments = true }
+1384 |                                   tint: locked ? .white.opacity(0.45) : .white, id: "hg.rail.comments", name: "评论") {
+1385 |                     if locked { showCommentTip() } else { showComments = true }
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:1386:131: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1384 |             }
-1385 |             DYTikTokBarButton(icon: "star.fill",
-1386 |                               text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }) ?? "收藏",
+Sources/GuoDuo/Player/HGPlayerScreen.swift:1389:131: warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
+1387 |             }
+1388 |             DYTikTokBarButton(icon: "star.fill",
+1389 |                               text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }) ?? "收藏",
      |                                                                                                                                   `- warning: left side of nil coalescing operator '??' has non-optional type 'String', so the right side is never used
-1387 |                               tint: fav ? DDMedia.warning : .white, id: "hg.rail.favorite", name: "收藏") { library.toggleFavorite(session.series) }
-1388 |             DYTikTokBarButton(icon: "square.stack.fill", text: "第\(session.episode.number)集",
+1390 |                               tint: fav ? DDMedia.warning : .white, id: "hg.rail.favorite", name: "收藏") { library.toggleFavorite(session.series) }
+1391 |             DYTikTokBarButton(icon: "square.stack.fill", text: "第\(session.episode.number)集",
 
 Sources/GuoDuo/UI/HGDetailView.swift:70:102: warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'play' to suppress this warning [#TrailingClosureMatching]
  68 |                 HGDetailTabletop(series: resolvedSeries, detail: detail, crease: crease,
