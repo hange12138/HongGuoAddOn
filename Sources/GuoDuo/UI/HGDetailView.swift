@@ -76,6 +76,9 @@ private struct HGDetailBody: View {
         // 从视频进来的详情（播放页 / 推荐页）：双指左滑或右滑 = 回视频接着放。半折叠和展开都管
         .overlay { if onPlay != nil || fromFeed { HGTwoFingerSwipeCatcher { dismiss() }.allowsHitTesting(false) } }
         .navigationBarTitleDisplayMode(.inline)
+        // 返回键只留箭头不带上一页标题：带标题时侧滑返回转场中
+        // 标题收起会把返回按钮往左拽（果多原版也有这毛病）
+        .toolbarRole(.editor)
         // 发现页把导航栏藏了（官方剧场排版），详情要显示回来，不然没有返回键
         .toolbarVisibility(.visible, for: .navigationBar)
         .task { HGTrace.log("ui 打开详情 \(series.series_title)"); if detail == nil { await load() } }

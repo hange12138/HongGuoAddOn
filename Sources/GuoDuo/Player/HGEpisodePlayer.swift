@@ -206,6 +206,7 @@ final class HGPlaybackSession {
     var lockedBoost = false
     /// 官方统计（App 详情接口）：本剧追剧数 / 播放量，每集评论数 / 点赞数
     var stats: HGSeriesStats?
+    private var statsTask: Task<Void, Never>?
     var seekPreviewImage: UIImage?
     private var imageGenerator: AVAssetImageGenerator?
     private var lastPreviewAt = Date.distantPast
@@ -405,7 +406,25 @@ final class HGPlaybackSession {
         }
     }
 
+    /// 评论数/点赞数统计：没读到就重试。只试一次的话接口偶尔失败，
+    /// 评论数整场不显示（底部栏空白）；start 的早退路径也要触发
+    private func ensureStats() {
+        guard series.source == .hongguo, stats == nil, statsTask == nil else { return }
+        let sid = series.series_id
+        statsTask = Task { [weak self] in
+            for attempt in 0..<3 {
+                if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
+                if let s = try? await HGAPI.stats(series: sid) {
+                    self?.stats = s
+                    break
+                }
+            }
+            self?.statsTask = nil
+        }
+    }
+
     func start() {
+        ensureStats()
         // 刚 hide 又回来（横竖屏切换重建播放页）：接着放，不重新装片源、不回到起点
         if let p = pendingStop {
             p.cancel(); pendingStop = nil
@@ -425,9 +444,6 @@ final class HGPlaybackSession {
         if started { attachObservers(); watchAwake() }   // stop() 已作废常亮观察器，重新开始时要重挂
         started = true
         load(index, at: resumeAt)
-        guard series.source == .hongguo else { return }
-        let sid = series.series_id
-        Task { [weak self] in self?.stats = try? await HGAPI.stats(series: sid) }
     }
 
     var episodeStat: HGEpisodeStat? { stats?.episodes.first { $0.vid == episode.vid } }

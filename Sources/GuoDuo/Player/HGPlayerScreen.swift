@@ -18,9 +18,10 @@ struct HGFeedHooks {
 /// 右侧栏数字的上一次值：划到下一部、新数字还没读到时先显示上一部的，读到了再换
 enum HGRailMemo {
     nonisolated(unsafe) private static var last: [String: String] = [:]
-    static func text(_ key: String, _ value: String?) -> String {
+    /// 没读到数字、也没有上一次的值时显示兜底文案（如「评论」），不能空白
+    static func text(_ key: String, _ value: String?, fallback: String = "") -> String {
         if let value, !value.isEmpty { last[key] = value; return value }
-        return last[key] ?? ""
+        return last[key] ?? fallback
     }
 }
 
@@ -31,9 +32,11 @@ struct HGFeedChrome { let id: String; let size: CGSize; let view: AnyView; var b
 /// 系统菜单按钮的弱引用盒：菜单里勾选动作后重建内容用
 final class HGMoreMenuBox { weak var button: UIButton? }
 
-/// 右上角三点的系统菜单按钮（透明，压在玻璃圆钮上）：
-/// 点击走 UIButton 原生菜单；trigger 变化时程序化呼出同一份菜单，
-/// 双指手势与三点点击完全一致，不再有自绘面板。
+/// 右上角三点的系统菜单按钮：按钮本身就是系统液态玻璃圆钮，
+/// 点击时玻璃形变成菜单（系统 morph 动画，上一版 SwiftUI Menu 的效果）。
+/// 不能用透明按钮压在 SwiftUI 玻璃图上——菜单锚点是透明按钮，
+/// 玻璃不会形变、也不会消失（#17 回归就是这么来的）。
+/// trigger 变化时程序化呼出同一份菜单，双指手势与三点点击完全一致。
 struct HGMoreMenuButton: UIViewRepresentable {
     let menu: UIMenu
     let trigger: Int
@@ -49,6 +52,26 @@ struct HGMoreMenuButton: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UIButton {
         let b = UIButton(type: .system)
+        // 按钮自带系统玻璃：菜单从按钮形变弹出，玻璃随之消失
+        let img = UIImage(systemName: "ellipsis",
+                          withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold))
+        if #available(iOS 26.0, *) {
+            var cfg = UIButton.Configuration.glass()
+            cfg.image = img
+            cfg.baseForegroundColor = .white
+            cfg.cornerStyle = .capsule
+            cfg.contentInsets = .zero
+            b.configuration = cfg
+        } else {
+            var cfg = UIButton.Configuration.plain()
+            cfg.image = img
+            cfg.baseForegroundColor = .white
+            cfg.background.visualEffect = UIBlurEffect(style: .systemUltraThinMaterialDark)
+            cfg.background.cornerRadius = 22
+            cfg.contentInsets = .zero
+            b.configuration = cfg
+        }
+        b.overrideUserInterfaceStyle = .dark
         b.showsMenuAsPrimaryAction = true
         b.menu = menu
         b.accessibilityLabel = "更多"
@@ -1005,19 +1028,10 @@ struct HGPlayerScreen: View {
             // 系统原生菜单（系统玻璃弹出，不自绘面板）：玻璃圆钮里横向三点。
             // 三点点击和双指手势共用同一份 UIMenu（makeMoreMenu），
             // 手势靠 moreMenuTrigger 程序化呼出同一个按钮的菜单。
-            ZStack {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-                    .ddMediaGlassCircle()
-                HGMoreMenuButton(menu: makeMoreMenu(), trigger: moreMenuTrigger, box: moreMenuBox) {
-                    noteMoreMenuPresented()
-                }
-                .frame(width: 44, height: 44)
+            HGMoreMenuButton(menu: makeMoreMenu(), trigger: moreMenuTrigger, box: moreMenuBox) {
+                noteMoreMenuPresented()
             }
-            .accessibilityElement(children: .contain)
+            .frame(width: 44, height: 44)
         }
         .padding(.horizontal, DDMedia.chromeSidePadding)
         .padding(.top, max(safeTop - 9, 12))
@@ -1364,16 +1378,16 @@ struct HGPlayerScreen: View {
         return HStack(spacing: 0) {
             if session.series.source == .hongguo {
                 DYTikTokBarButton(icon: "heart.fill",
-                                  text: HGRailMemo.text("likes", stat?.likes.map { DDMedia.count($0 + (liked ? 1 : 0)) }) ?? "点赞",
+                                  text: HGRailMemo.text("likes", stat?.likes.map { DDMedia.count($0 + (liked ? 1 : 0)) }, fallback: "点赞"),
                                   tint: liked ? DDMedia.danger : .white, id: "hg.rail.likes", name: "点赞") { toggleLike() }
                 DYTikTokBarButton(icon: "ellipsis.bubble.fill",
-                                  text: HGRailMemo.text("comments", stat?.comments.map(DDMedia.count)) ?? "评论",
+                                  text: HGRailMemo.text("comments", stat?.comments.map(DDMedia.count), fallback: "评论"),
                                   tint: locked ? .white.opacity(0.45) : .white, id: "hg.rail.comments", name: "评论") {
                     if locked { showCommentTip() } else { showComments = true }
                 }
             }
             DYTikTokBarButton(icon: "star.fill",
-                              text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }) ?? "收藏",
+                              text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }, fallback: "收藏"),
                               tint: fav ? DDMedia.warning : .white, id: "hg.rail.favorite", name: "收藏") { library.toggleFavorite(session.series) }
             DYTikTokBarButton(icon: "square.stack.fill", text: "第\(session.episode.number)集",
                               tint: .white, id: "hg.rail.episodes", name: "选集") { openAllEpisodes() }
