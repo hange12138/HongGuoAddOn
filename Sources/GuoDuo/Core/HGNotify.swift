@@ -53,7 +53,7 @@ enum HGNotify {
                 ? "《\(titles[0])》\(done.count) 集下载完成"
                 : "\(done.count) 集下载完成（\(titles.prefix(3).joined(separator: "、"))等）"
         }
-        Task { await post(title: "剧多 · 下载完成", body: body, id: "hg.notify.download.\(Int(Date().timeIntervalSince1970))") }
+        Task { await post(title: "果多 · 下载完成", body: body, id: "hg.notify.download.\(Int(Date().timeIntervalSince1970))") }
     }
 
     // MARK: 追剧 / 预约新集
@@ -99,7 +99,7 @@ enum HGNotify {
             ? "《\(updated[0].title)》更新到第\(updated[0].count)集"
             : updated.prefix(3).map { "《\($0.title)》更新到第\($0.count)集" }.joined(separator: "；")
                 + (updated.count > 3 ? "，共 \(updated.count) 部有更新" : "")
-        await post(title: "剧多 · 新剧更新", body: body,
+        await post(title: "果多 · 新剧更新", body: body,
                    id: "hg.notify.episode.\(Int(Date().timeIntervalSince1970))")
     }
 

@@ -1,7 +1,7 @@
 import UIKit
 import SwiftUI
 
-// 剧多插件入口：果多整套界面（HGRootView）原样做成 LiveContainer
+// 果多插件入口：果多整套界面（HGRootView）原样做成 LiveContainer
 // UIAddOn 插件。运行时按类名查找 LCUITweakHelper，constructor 里
 // 注册一次，只注册不初始化；旧宿主没有对应方法就静默跳过。
 //
@@ -16,7 +16,7 @@ import SwiftUI
 // 果多 HGOrientation 的冻结/手动锁定逻辑在此生效。
 enum HostRegistration {
     static let pageID = "com.hongguo.addon"
-    static let title = "剧多"
+    static let title = "果多"
 
     static func register() {
         registerAddOnPage()
@@ -54,7 +54,7 @@ enum HostRegistration {
                  title as NSString,
                  iconData,
                  builder as AnyObject)
-        NSLog("[JuDuo] 已注册桌面页（剧多，%@）", pageID)
+        NSLog("[JuDuo] 已注册桌面页（果多，%@）", pageID)
     }
 
     private static func registerTab() {
@@ -74,7 +74,7 @@ enum HostRegistration {
                  pageID as NSString,
                  title as NSString,
                  "play.rectangle.fill" as NSString)
-        NSLog("[JuDuo] 已注册 tab 入口（剧多，%@）", pageID)
+        NSLog("[JuDuo] 已注册 tab 入口（果多，%@）", pageID)
     }
 
     // 设置页入口：插件管理页里点插件行进入果多原设置页
@@ -143,14 +143,6 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
     /// 内层栈变化观察（推/退二级页时宿主栏深度、标题、手势立刻跟上）
     private var innerObservation: NSKeyValueObservation?
     private weak var observedInner: UINavigationController?
-    /// 兜底左滑返回：内层栈的系统手势被藏栏影响时，二级页靠它退回一级
-    private lazy var edgePan: UIScreenEdgePanGestureRecognizer = {
-        let g = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edgePanned(_:)))
-        g.edges = .left
-        g.delegate = self
-        return g
-    }()
-
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         leaving = false
@@ -161,7 +153,6 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         hostVC = navigationController?.topViewController
-        if view.gestureRecognizers?.contains(edgePan) != true { view.addGestureRecognizer(edgePan) }
         observeInner()
         syncHostBar()
     }
@@ -253,20 +244,14 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
         if host.navigationItem.leftBarButtonItem !== backButton {
             host.navigationItem.leftBarButtonItem = backButton
         }
-        // 侧滑分层：一级页宿主手势滑回插件管理；二级页关宿主手势
-        // （滑了会直接跳出），改由内层栈手势/兜底边缘手势退回一级。
-        // 深度变化靠 KVO 立刻同步，退回一级后宿主手势马上恢复。
-        let popEnabled = depth <= 1
-        if outer.interactivePopGestureRecognizer?.isEnabled != popEnabled {
-            outer.interactivePopGestureRecognizer?.isEnabled = popEnabled
+        // 设置里不用左滑返回（插件形态下系统手势只能整页跳回插件管理，
+        // 分层拦截体验不好，用户定：只用返回按钮）。宿主和内层手势都关；
+        // 离开设置 restoreHostBar 把宿主手势还回去，其它页面照常。
+        if outer.interactivePopGestureRecognizer?.isEnabled != false {
+            outer.interactivePopGestureRecognizer?.isEnabled = false
         }
-        if let innerPop = inner?.interactivePopGestureRecognizer {
-            // 内层导航栏被藏掉时，系统默认会禁用内层侧滑返回
-            // （UINavigationController 自己的手势代理查导航栏显隐）。
-            // 把内层手势代理接过来、只按深度放行，恢复系统跟手转场：
-            // 二级页左滑跟手退回一级，一级页交给宿主手势滑回插件管理。
-            if innerPop.delegate !== self { innerPop.delegate = self }
-            if innerPop.isEnabled != !popEnabled { innerPop.isEnabled = !popEnabled }
+        if let innerPop = inner?.interactivePopGestureRecognizer, innerPop.isEnabled {
+            innerPop.isEnabled = false
         }
     }
 
@@ -282,29 +267,6 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.syncHostBar() }
     }
 
-    /// 兜底边缘左滑：只在二级页、且内层系统转场没在跑时触发退回一级，
-    /// 避免和内层 interactivePop 双触发退两层。
-    @objc private func edgePanned(_ g: UIScreenEdgePanGestureRecognizer) {
-        guard g.state == .ended, g.translation(in: view).x > 60,
-              let inner = innerNavigationController, inner.viewControllers.count > 1,
-              inner.transitionCoordinator == nil else { return }
-        inner.popViewController(animated: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.syncHostBar() }
-    }
-}
-
-extension JuDuoSettingsHostingController: UIGestureRecognizerDelegate {
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        // 兜底边缘手势与内层系统手势不要同时识别，避免一次滑动退两层；
-        // 内层系统手势优先（跟手），兜底只在它没接住时靠 ended 触发。
-        if gestureRecognizer === edgePan || other === edgePan { return false }
-        return true
-    }
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        // 只在二级页接管边缘滑动；一级页让宿主系统手势滑回插件管理
-        (innerNavigationController?.viewControllers.count ?? 1) > 1
-    }
 }
 
 /// 根页面容器：方向政策由本 VC 声明，宿主容器转发过来。

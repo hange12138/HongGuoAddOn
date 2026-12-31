@@ -762,7 +762,7 @@ struct HGBrandFooter: View {
                 .frame(width: 64, height: 64)
                 .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                 .accessibilityHidden(true)
-            Text("剧多").font(.headline).foregroundStyle(HGTheme.textPrimary)
+            Text("果多").font(.headline).foregroundStyle(HGTheme.textPrimary)
             Text("果多界面与功能的 LiveContainer 插件版，作者 N。开源免费，非官方。")
                 .font(.caption).foregroundStyle(HGTheme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -931,7 +931,7 @@ struct HGMineSettings: View {
                 }
                 .accessibilityIdentifier("hg.settings.group.help")
                 NavigationLink { HGAboutScreen() } label: {
-                    HGSettingRow(icon: "info.circle.fill", tint: HGTheme.settingGray, title: "关于剧多") {
+                    HGSettingRow(icon: "info.circle.fill", tint: HGTheme.settingGray, title: "关于果多") {
                         Text("v\(HGUpdateChecker.currentVersion)").font(.subheadline.monospacedDigit()).foregroundStyle(HGTheme.textSecondary)
                     }
                 }
@@ -1113,8 +1113,7 @@ private struct HGDanmakuSettingsPage: View {
 
 /// 设置 → 菜单与手势
 private struct HGMenuSettingsPage: View {
-    @AppStorage(DYNavTint.key) private var navTintRaw = DYNavTint.black.rawValue
-    @AppStorage(HGCapsuleStyle.key) private var capsuleStyle = HGCapsuleStyle.current.rawValue
+    @AppStorage(DYNavTint.key) private var navTintRaw = DYNavTint.clear.rawValue
     @AppStorage(HGNavMetrics.leftKey) private var capsuleLeft = false
     @AppStorage(HGNavPlacement.insetKey) private var navExtraInset = 0.0
     @AppStorage(HGTwoFingerChoice.upKey) private var twoUp = HGTwoFingerChoice.upDefault.rawValue
@@ -1124,22 +1123,12 @@ private struct HGMenuSettingsPage: View {
     var body: some View {
         List {
             Section {
-                HGSettingRow(icon: "capsule.fill", tint: HGTheme.settingOrange, title: "胶囊样式",
-                             subtitle: "原生液态玻璃是系统无着色玻璃，不吃下面的颜色设置") {
-                    Picker("胶囊样式", selection: $capsuleStyle) {
-                        ForEach(HGCapsuleStyle.allCases) { Text($0.title).tag($0.rawValue) }
-                    }
-                    .labelsHidden().fixedSize()
-                    .accessibilityIdentifier("hg.settings.capsuleStyle")
-                }
                 NavigationLink { DYNavTintScreen() } label: {
                     HGSettingRow(icon: "paintpalette.fill", tint: HGTheme.settingOrange, title: "菜单胶囊颜色") {
-                        Text((DYNavTint(rawValue: navTintRaw) ?? .black).title).foregroundStyle(HGTheme.textSecondary)
+                        Text((DYNavTint(rawValue: navTintRaw) ?? .clear).title).foregroundStyle(HGTheme.textSecondary)
                     }
                 }
                 .accessibilityIdentifier("hg.settings.navTint")
-                .disabled(HGCapsuleStyle(rawValue: capsuleStyle) == .native)
-                .opacity(HGCapsuleStyle(rawValue: capsuleStyle) == .native ? 0.45 : 1)
                 HGSettingRow(icon: "sidebar.squares.right", tint: HGTheme.settingOrange, title: "菜单栏位置") {
                     Picker("菜单栏位置", selection: $capsuleLeft) {
                         Text("右下").tag(false)

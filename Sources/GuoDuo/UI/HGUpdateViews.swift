@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 关于详情：剧多版本、作者 N、开源仓库、开源致谢、协议。
+/// 关于详情：果多版本、作者 N、开源仓库、开源致谢、协议。
 /// 插件版无更新检查/热更新（不连作者服务器），新版在 GitHub 仓库构建。
 struct HGAboutScreen: View {
     @Environment(\.openURL) private var openURL
@@ -24,7 +24,7 @@ struct HGAboutScreen: View {
                     HGAssetImage(name: "FamilyGuoDuo").scaledToFill()
                         .frame(width: 72, height: 72)
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    Text("剧多").font(.title2.weight(.bold)).foregroundStyle(HGTheme.textPrimary)
+                    Text("果多").font(.title2.weight(.bold)).foregroundStyle(HGTheme.textPrimary)
                     Text("作者 N · 版本 \(HGUpdateChecker.currentVersion)（\(HGUpdateChecker.currentBuild)）")
                         .font(.footnote.monospacedDigit()).foregroundStyle(HGTheme.textSecondary)
                         .accessibilityIdentifier("hg.about.version")
@@ -37,7 +37,7 @@ struct HGAboutScreen: View {
 
             Section {
                 Button { openURL(HGUpdateChecker.repoURL) } label: {
-                    HGSettingRow(icon: "chevron.left.forwardslash.chevron.right", tint: HGTheme.settingGray, title: "剧多开源仓库",
+                    HGSettingRow(icon: "chevron.left.forwardslash.chevron.right", tint: HGTheme.settingGray, title: "果多开源仓库",
                                  subtitle: HGUpdateChecker.repo) { link }
                 }
                 .accessibilityIdentifier("hg.about.repo")
@@ -69,7 +69,7 @@ struct HGAboutScreen: View {
             .listRowBackground(HGTheme.groupedRow)
 
             Section {
-                Text("剧多以 GPL-3.0 协议开源，仅供个人学习使用。本插件只做第三方播放，内容版权归红果短剧及原作者所有，与红果短剧 / 字节跳动、西饭、河马及任何内容方没有任何隶属、合作或授权关系。")
+                Text("果多以 GPL-3.0 协议开源，仅供个人学习使用。本插件只做第三方播放，内容版权归红果短剧及原作者所有，与红果短剧 / 字节跳动、西饭、河马及任何内容方没有任何隶属、合作或授权关系。")
                     .font(.footnote).foregroundStyle(HGTheme.textSecondary)
             } header: { Text("协议") }
             .listRowBackground(HGTheme.groupedRow)

@@ -1,4 +1,4 @@
-# 剧多（HongGuoAddOn）
+# 果多（HongGuoAddOn）
 
 作者：N。仅供个人学习使用。
 
@@ -9,10 +9,10 @@
 历史、收藏、点赞、预约）、电视联动。只是形态从独立 App 变成
 LiveContainer 插件，framework 名与仓库名保持 HongGuoAddOn。
 
-设置在 LiveContainer 设置 → 插件管理 → 点「剧多」进入，就是果多
+设置在 LiveContainer 设置 → 插件管理 → 点「果多」进入，就是果多
 原设置页（外观 / 播放与沉浸 / 弹幕 / 菜单与手势 / 存储 / 电视 /
-通知 / 关于），设置项功能都在。插件内下胶囊「更多」打开的也是
-同一套设置。
+通知 / 关于），设置项功能都在。软件设置只在插件管理里，
+播放页右上角三点是播放相关菜单。
 
 ## 与果多 App 的差异（插件形态限制）
 
@@ -20,7 +20,7 @@ LiveContainer 插件，framework 名与仓库名保持 HongGuoAddOn。
   （果多设计内的兜底路线），加密片源边下边解。
 - **热更新、问题反馈已去掉**，不连果多作者服务器；通知保留，
   数据源是本仓库 `Notices/notices.json`，发通知改这个文件。
-- **壁纸广场、电视应用目录停用**（依赖原作者服务器）；遥控器、
+- **壁纸广场已去掉，电视应用目录停用**（依赖原作者服务器）；遥控器、
   接播、投屏、扫码登录电视保留。LiveContainer 宿主 Bonjour
   声明里没有 `_guoduo._tcp`，电视自动发现可能受限，可手动填地址。
 - 登录态钥匙串 service 为 `com.hongguo.addon.core`；数据文件收在
@@ -44,7 +44,7 @@ GitHub Actions（macos-26-intel 池）推送 main 自动构建，产物
 ## 导入
 
 LiveContainer 设置 → 插件管理 → 右上角 +，选择 Actions
-artifact 解压出的 `HongGuoAddOn.framework`，重启宿主。桌面出现「剧多」图标
+artifact 解压出的 `HongGuoAddOn.framework`，重启宿主。桌面出现「果多」图标
 （官方 LiveContainer 为底部 tab），插件管理里点行进设置。
 
 ## 许可证

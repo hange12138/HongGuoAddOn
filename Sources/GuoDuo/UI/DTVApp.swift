@@ -3,7 +3,7 @@
 import SwiftUI
 
 enum DTVApp {
-    static let name = "剧多"
+    static let name = "果多"
     static let adbName = "guoduo"
     static let package = DTVPackage.guoduo
     /// 官网清单从没读到过时的兜底
