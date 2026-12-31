@@ -135,29 +135,29 @@ Sources/GuoDuo/Player/HGEpisodePlayer.swift:2:1: warning: add '@preconcurrency' 
    3 | import MediaPlayer
    4 | import Observation
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:875:13: warning: initialization of immutable value 'fit' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
- 873 |         // 矮屏（外屏横屏只有 ~466pt 高）：菜单栏整列放不下会顶出屏幕上沿 →
- 874 |         // 先把栏底的 56 让出来（栏往下移），还不够再整列等比缩小，保证返回键到「更多」全在屏内
- 875 |         let fit = railFit(backOnRail: backOnRail)
+Sources/GuoDuo/Player/HGPlayerScreen.swift:885:13: warning: initialization of immutable value 'fit' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+ 883 |         // 矮屏（外屏横屏只有 ~466pt 高）：菜单栏整列放不下会顶出屏幕上沿 →
+ 884 |         // 先把栏底的 56 让出来（栏往下移），还不够再整列等比缩小，保证返回键到「更多」全在屏内
+ 885 |         let fit = railFit(backOnRail: backOnRail)
      |             `- warning: initialization of immutable value 'fit' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
- 876 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
- 877 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
+ 886 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
+ 887 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
 
-Sources/GuoDuo/Player/HGPlayerScreen.swift:877:13: warning: initialization of immutable value 'push' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
- 875 |         let fit = railFit(backOnRail: backOnRail)
- 876 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
- 877 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
+Sources/GuoDuo/Player/HGPlayerScreen.swift:887:13: warning: initialization of immutable value 'push' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
+ 885 |         let fit = railFit(backOnRail: backOnRail)
+ 886 |         // 往下推躲信号圈：只在 Duo 外屏竖屏（信号圈伸得深）；展开 / 横屏照 DouDuo 不推
+ 887 |         let push = outerPortrait ? max(0, (max(safeTop, 12) + statusClearance) - railTopY) : 0
      |             `- warning: initialization of immutable value 'push' was never used; consider replacing with assignment to '_' or removing it [#no-usage]
- 878 |         return ZStack(alignment: .bottom) {
- 879 |             VStack(spacing: 0) {
+ 888 |         return ZStack(alignment: .bottom) {
+ 889 |             VStack(spacing: 0) {
 
-Sources/GuoDuo/UI/HGDetailView.swift:70:102: warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'play' to suppress this warning [#TrailingClosureMatching]
- 68 |                 HGDetailTabletop(series: resolvedSeries, detail: detail, crease: crease,
- 69 |                                  current: library.progress(for: series.id)?.episodeIndex,
- 70 |                                  resumeTitle: continueTitle, backToVideo: onPlay != nil || fromFeed) { start(at: $0, resume: $1) }
+Sources/GuoDuo/UI/HGDetailView.swift:71:102: warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'play' to suppress this warning [#TrailingClosureMatching]
+ 69 |                 HGDetailTabletop(series: resolvedSeries, detail: detail, crease: crease,
+ 70 |                                  current: library.progress(for: series.id)?.episodeIndex,
+ 71 |                                  resumeTitle: continueTitle, backToVideo: onPlay != nil || fromFeed) { start(at: $0, resume: $1) }
     |                                                                                                      `- warning: backward matching of the unlabeled trailing closure is deprecated; label the argument with 'play' to suppress this warning [#TrailingClosureMatching]
- 71 |             } else {
- 72 |                 regular
+ 72 |             } else {
+ 73 |                 regular
 
 Sources/GuoDuo/UI/HGTabletop.swift:127:8: note: 'init(series:detail:crease:current:resumeTitle:play:backToVideo:)' declared here
 125 | 
