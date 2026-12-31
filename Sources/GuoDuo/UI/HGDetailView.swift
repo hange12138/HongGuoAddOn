@@ -77,28 +77,12 @@ private struct HGDetailBody: View {
         // 从视频进来的详情（播放页 / 推荐页）：双指左滑或右滑 = 回视频接着放。半折叠和展开都管
         .overlay { if onPlay != nil || fromFeed { HGTwoFingerSwipeCatcher { dismiss() }.allowsHitTesting(false) } }
         .navigationBarTitleDisplayMode(.inline)
-        // 返回键留在导航栏内（系统行为：侧滑返回时导航栏共享、按钮原地
-        // 不跟页面内容移动），但不用系统返回键：它在转场中会跟上一页标题
-        // 做 morph、被单独往左拽（果多原版也有，toolbarRole(.editor) 没修好）。
-        // 自定义 leftBarButtonItem 玻璃圆钮没有标题 morph，转场中原地淡出。
-        // 藏系统返回键会让 SwiftUI 关掉侧滑返回，靠 HGDetailPopGestureEnabler
-        // 把手势代理接回来（栈深 >1 才放行）。
+        // 返回键照播放页的做法：页面内 overlay 玻璃圆钮，左滑转场时跟页面
+        // 一起移动（用户确认接受）。导航栏整个藏掉 + 藏系统返回键，只剩
+        // overlay 这一颗，不与系统玻璃底叠加。藏返回键会让 SwiftUI 关掉
+        // 侧滑返回，靠 HGDetailPopGestureEnabler 把手势代理接回来（栈深 >1 放行）。
         .navigationBarBackButtonHidden(true)
-        .toolbarVisibility(.visible, for: .navigationBar)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.backward")
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                        .ddGlassCircle()
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("返回")
-                .accessibilityIdentifier("hg.detail.back")
-            }
-        }
+        .toolbarVisibility(.hidden, for: .navigationBar)
         .background { HGDetailPopGestureEnabler() }
         .task { HGTrace.log("ui 打开详情 \(series.series_title)"); if detail == nil { await load() } }
         .task { if !seasonSeed.isEmpty { seasons = seasonSeed }; await loadExtras() }
@@ -203,6 +187,21 @@ private struct HGDetailBody: View {
                 }
             }
             .padding()
+        }
+        // 给 overlay 返回键让出原来导航栏的高度，静止布局与之前一致
+        .safeAreaInset(edge: .top) { Color.clear.frame(height: 44) }
+        .overlay(alignment: .topLeading) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.backward")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+                    .ddGlassCircle()
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 16)
+            .accessibilityLabel("返回")
+            .accessibilityIdentifier("hg.detail.back")
         }
     }
 

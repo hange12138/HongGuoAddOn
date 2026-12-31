@@ -13,6 +13,10 @@ struct HGPlayerRequest: Identifiable {
     var handoff: HGPlayerHandoff? = nil
     /// 从专辑架点进来的：关掉时把播放器还给盒面接着放（盒面没在放、点进来是新起的也一样）
     var fromShelf = false
+    /// 我的页历史直达：点击先弹播放页，详情（全集列表）在页内异步补。
+    /// episodes 先放一集占位（云端记录带分集 vid 时就是真 vid，可直接起播），
+    /// 不等详情接口回来才呈现——详情接口慢时用户不用干等在我的页。
+    var pendingHistory: HGCloudHistoryRow? = nil
 }
 
 /// 专辑架盒面 ↔ 播放页共用的一台播放器
@@ -153,9 +157,13 @@ enum HGNowPlaying {
 
 @MainActor @Observable
 final class HGPlaybackSession {
-    let series: HGSeries
-    let episodes: [HGEpisode]
+    private(set) var series: HGSeries
+    private(set) var episodes: [HGEpisode]
     private(set) var index: Int
+    /// 我的页直达、详情还没补回来：集列表是占位单集，进度先不落盘（序号还没对上）
+    private(set) var resolvingDetail = false
+    private var pendingHistory: HGCloudHistoryRow?
+    private var resolveTask: Task<Void, Never>?
     /// 当前集的播放器。DouDuo 同款：下一集提前开好自己的播放器（standby）挂在它那一页上，
     /// 滑过去只是把它「转正」，画面层和环境光都不拆不装；滑走的那集留着当 previous，往回滑那页还是它的画面
     private(set) var player = AVPlayer()
@@ -280,6 +288,8 @@ final class HGPlaybackSession {
         requestID = feedMode ? nil : r.id
         self.feedMode = feedMode
         series = r.series; episodes = r.episodes; index = r.index; startAt = r.startAt
+        pendingHistory = feedMode ? nil : r.pendingHistory
+        resolvingDetail = pendingHistory != nil
         // 从专辑架点进来：盒面那台播放器当作「预备好的当前集」，start 时直接转正接着放
         if !feedMode, let h = r.handoff, r.episodes.indices.contains(r.index), r.episodes[r.index].vid == h.vid {
             standby = Slot(vid: h.vid, player: h.player, item: h.item, output: h.output, asset: h.asset, loader: h.loader)
@@ -443,7 +453,61 @@ final class HGPlaybackSession {
         stopped = false
         if started { attachObservers(); watchAwake() }   // stop() 已作废常亮观察器，重新开始时要重挂
         started = true
+        // 我的页直达：详情在页内异步补。占位集带真 vid（云端记录）先直接起播，
+        // 详情回来只换集列表不重载；没 vid（本机记录）先出播放页骨架等详情定位。
+        if resolvingDetail { resolvePendingDetail() }
+        if resolvingDetail, episode.vid.isEmpty {
+            status = "正在加载…"
+            return
+        }
         load(index, at: resumeAt)
+    }
+
+    /// 我的页历史直达后补详情：按分集编号定位，找不到就从记录的集序号开始，
+    /// 不把云端进度套到第 1 集（与原来我的页 play 的定位规则一致）。
+    private func resolvePendingDetail() {
+        guard resolveTask == nil, let r = pendingHistory else { return }
+        resolveTask = Task { [weak self] in
+            let d = try? await HGAPI.detail(r.series_id)
+            guard let self, !Task.isCancelled, !self.stopped else { return }
+            self.resolveTask = nil
+            guard let d, !d.episodes.isEmpty else {
+                self.resolvingDetail = false
+                // 占位集已在播就接着播（只是没有选集列表）；没 vid 还没起播才报错，
+                // 且保留 pendingHistory，点重试重新拉详情
+                if self.episode.vid.isEmpty {
+                    self.status = nil
+                    self.failed = "加载失败，点重试"
+                } else {
+                    self.pendingHistory = nil
+                }
+                return
+            }
+            let byVid = r.episode_id.isEmpty ? nil : d.episodes.firstIndex { $0.vid == r.episode_id }
+            let idx = byVid ?? (r.vid_index > 0 ? min(d.episodes.count - 1, r.vid_index - 1) : nil)
+            guard let idx else {
+                self.resolvingDetail = false
+                if self.episode.vid.isEmpty { self.status = nil; self.failed = "加载失败，点重试" }
+                else { self.pendingHistory = nil }
+                return
+            }
+            var s = r.series; s.episode_count = d.episodes.count
+            if (s.cover ?? "").isEmpty { s.cover = d.cover }
+            let exact = byVid != nil || (r.episode_id.isEmpty && idx == r.vid_index - 1)
+            let playingVid = self.episode.vid
+            self.series = s
+            self.episodes = d.episodes
+            self.resolvingDetail = false
+            self.pendingHistory = nil
+            if !playingVid.isEmpty, playingVid == d.episodes[idx].vid {
+                // 占位集就是目标集且已在取源/播放：只对齐序号，不重载不断流
+                self.index = idx
+                self.prefetchAhead(from: idx)
+                HGTrace.log("player 我的页直达详情补齐 ep\(idx + 1)，接着放不重载")
+            } else {
+                self.load(idx, at: exact ? r.currentTime : 0)
+            }
+        }
     }
 
     var episodeStat: HGEpisodeStat? { stats?.episodes.first { $0.vid == episode.vid } }
@@ -531,7 +595,16 @@ final class HGPlaybackSession {
         updateNowPlaying()
     }
 
-    func retry() { sleepHold = false; load(index, at: position) }
+    func retry() {
+        sleepHold = false
+        // 我的页直达详情没补回来就失败：重试是重新拉详情，不是拿占位集取源
+        if pendingHistory != nil, episode.vid.isEmpty {
+            failed = nil; status = "正在加载…"; resolvingDetail = true
+            resolvePendingDetail()
+            return
+        }
+        load(index, at: position)
+    }
 
     /// 换清晰度：记住设置，当前这集从原进度按新档位重新加载；预备好的下一集 / 上一集也作废重备
     func setQuality(_ q: HGQuality) {
@@ -617,7 +690,7 @@ final class HGPlaybackSession {
         awakeObs?.invalidate(); awakeObs = nil
         HGScreenAwake.set(awakeKey, false)
         save(force: true)
-        loadTask?.cancel(); danmakuTask?.cancel(); aheadTask?.cancel()
+        loadTask?.cancel(); danmakuTask?.cancel(); aheadTask?.cancel(); resolveTask?.cancel()
         primeObs?.invalidate(); primeObs = nil
         let handsBack = returnsToShelf && !pip.active && !pip.starting && player.currentItem != nil
         if !handsBack { player.pause(); HGShelfPreview.shared.awaitingReturn = false }
@@ -1072,7 +1145,8 @@ final class HGPlaybackSession {
     }
 
     private func save(force: Bool, finished: Bool = false) {
-        guard !feedMode else { return }
+        // 我的页直达详情未补齐：占位序号还没对上真集数，先不落盘免得覆盖原进度
+        guard !feedMode, !resolvingDetail else { return }
         guard force || Date().timeIntervalSince(lastSaved) > 5 else { return }
         lastSaved = Date()
         let pos = finished ? 0 : (duration > 0 && position > duration - 2 ? 0 : position)

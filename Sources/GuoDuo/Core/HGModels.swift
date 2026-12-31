@@ -303,11 +303,22 @@ enum HGAPI {
         return try core.decode(HGPage.self, try await core.call("search", [keyword, page, c, source.rawValue]))
     }
 
+    /// 详情内存缓存：同一部剧本次运行内重复进详情/点播不再等接口
+    /// （收藏进详情、历史直达补详情都吃这个）。集列表变化靠重启刷新，可接受。
+    private static let detailCacheLock = NSLock()
+    private static var detailCache: [String: HGDetail] = [:]
+
     /// 全集列表、取流先走绿果核心（LVCore），失败再退回 JS 核心
     static func detail(_ seriesID: String) async throws -> HGDetail {
-        do { return try await LVCore.shared.detail(seriesID) }
-        catch { HGTrace.log("lvcore detail \(seriesID) 失败，退回 JS：\(error.localizedDescription)") }
-        return try core.decode(HGDetail.self, try await core.call("episodes", [seriesID]))
+        if let hit = detailCacheLock.withLock({ detailCache[seriesID] }) { return hit }
+        let d: HGDetail
+        do { d = try await LVCore.shared.detail(seriesID) }
+        catch {
+            HGTrace.log("lvcore detail \(seriesID) 失败，退回 JS：\(error.localizedDescription)")
+            d = try core.decode(HGDetail.self, try await core.call("episodes", [seriesID]))
+        }
+        detailCacheLock.withLock { detailCache[seriesID] = d }
+        return d
     }
 
     static func source(_ vid: String) async throws -> HGSource {

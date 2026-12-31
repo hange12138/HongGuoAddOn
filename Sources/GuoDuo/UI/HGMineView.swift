@@ -325,7 +325,7 @@ struct HGMineView: View {
             }
             return
         }
-        if let h = c.history { Task { await play(h) } } else { openDetail = c.series }
+        if let h = c.history { play(h) } else { openDetail = c.series }
     }
 
     private var signedIn: Bool { account?.signedIn == true }
@@ -437,17 +437,13 @@ struct HGMineView: View {
         cloudError = errors.isEmpty ? nil : errors.joined(separator: "\n")
     }
 
-    /// 云端记录续播：按分集编号定位，找不到就从记录的集序号开始，不把云端进度套到第 1 集。
-    private func play(_ r: HGCloudHistoryRow) async {
-        guard let d = try? await HGAPI.detail(r.series_id) else { return }
-        let byVid = r.episode_id.isEmpty ? nil : d.episodes.firstIndex { $0.vid == r.episode_id }
-        let idx = byVid ?? (r.vid_index > 0 && !d.episodes.isEmpty ? min(d.episodes.count - 1, r.vid_index - 1) : nil)
-        guard let idx else { return }
-        var s = r.series; s.episode_count = d.episodes.count
-        if (s.cover ?? "").isEmpty { s.cover = d.cover }
-        // 云端记录：分集编号对上才续进度；本机记录（没有分集编号）按集序号续
-        let exact = byVid != nil || (r.episode_id.isEmpty && idx == r.vid_index - 1)
-        resume = HGPlayerRequest(series: s, episodes: d.episodes, index: idx, startAt: exact ? r.currentTime : 0)
+    /// 历史续播：点击立刻弹播放页，不等详情接口（详情慢时原来要干等在我的页）。
+    /// 先给一集占位：云端记录带分集 vid 就直接起播，本机记录先出骨架；
+    /// 全集列表在播放页内异步补，定位规则（分集编号优先、集序号兜底）在会话里。
+    private func play(_ r: HGCloudHistoryRow) {
+        let placeholder = HGEpisode(vid: r.episode_id, number: max(1, r.vid_index))
+        resume = HGPlayerRequest(series: r.series, episodes: [placeholder], index: 0,
+                                 startAt: r.currentTime, pendingHistory: r)
     }
 }
 
