@@ -260,8 +260,13 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
         if outer.interactivePopGestureRecognizer?.isEnabled != popEnabled {
             outer.interactivePopGestureRecognizer?.isEnabled = popEnabled
         }
-        if let innerPop = inner?.interactivePopGestureRecognizer, innerPop.isEnabled != !popEnabled {
-            innerPop.isEnabled = !popEnabled
+        if let innerPop = inner?.interactivePopGestureRecognizer {
+            // 内层导航栏被藏掉时，系统默认会禁用内层侧滑返回
+            // （UINavigationController 自己的手势代理查导航栏显隐）。
+            // 把内层手势代理接过来、只按深度放行，恢复系统跟手转场：
+            // 二级页左滑跟手退回一级，一级页交给宿主手势滑回插件管理。
+            if innerPop.delegate !== self { innerPop.delegate = self }
+            if innerPop.isEnabled != !popEnabled { innerPop.isEnabled = !popEnabled }
         }
     }
 
@@ -291,7 +296,10 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
 extension JuDuoSettingsHostingController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        true
+        // 兜底边缘手势与内层系统手势不要同时识别，避免一次滑动退两层；
+        // 内层系统手势优先（跟手），兜底只在它没接住时靠 ended 触发。
+        if gestureRecognizer === edgePan || other === edgePan { return false }
+        return true
     }
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         // 只在二级页接管边缘滑动；一级页让宿主系统手势滑回插件管理

@@ -983,7 +983,10 @@ struct HGPlayerScreen: View {
             // 系统原生菜单（系统玻璃弹出，不自绘面板）：玻璃圆钮里横向三点。
             // 之前用 ellipsis.vertical 在真机上不显示（符号缺失/太细），改横向 ellipsis。
             Menu {
+                // 图标不加彩色：跟文字同色（系统原生颜色），单色渲染
                 moreMenuContent
+                    .tint(.primary)
+                    .symbolRenderingMode(.monochrome)
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 20, weight: .semibold))

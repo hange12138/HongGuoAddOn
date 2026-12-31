@@ -121,12 +121,34 @@ enum DYNavTint: String, CaseIterable, Identifiable {
     }
 }
 
+/// 胶囊样式：当前样式（按颜色设置着色）/ 原生液态玻璃（系统无着色玻璃）
+enum HGCapsuleStyle: String, CaseIterable, Identifiable {
+    case current, native
+    var id: String { rawValue }
+    static let key = "hg.player.capsuleStyle.v1"
+    var title: String { self == .current ? "当前样式" : "原生液态玻璃" }
+}
+
 /// 胶囊玻璃底：按设置着色
 struct DYNavTintGlass: ViewModifier {
     @AppStorage(DYNavTint.key) private var raw = DYNavTint.black.rawValue
     @AppStorage(DYNavTint.customKey) private var custom = DYNavTint.defaultCustom
+    @AppStorage(HGCapsuleStyle.key) private var styleRaw = HGCapsuleStyle.current.rawValue
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        if HGCapsuleStyle(rawValue: styleRaw) == .native {
+            // 原生液态玻璃：系统无着色玻璃，不吃颜色设置；老系统退材质
+            if #available(iOS 26.0, *) {
+                content.glassEffect(.regular.interactive(), in: Capsule())
+            } else {
+                content.background { Capsule().fill(.ultraThinMaterial) }
+            }
+        } else {
+            tinted(content)
+        }
+    }
+
+    @ViewBuilder private func tinted(_ content: Content) -> some View {
         let t = DYNavTint(rawValue: raw) ?? .black
         switch t {
         case .clear:
@@ -159,6 +181,7 @@ extension View {
 
 /// 设置 → 菜单胶囊颜色（DouDuo DYNavTintScreen）
 struct DYNavTintScreen: View {
+    @AppStorage(HGCapsuleStyle.key) private var styleRaw = HGCapsuleStyle.current.rawValue
     @AppStorage(DYNavTint.key) private var raw = DYNavTint.black.rawValue
     @AppStorage(DYNavTint.customKey) private var custom = DYNavTint.defaultCustom
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 5)
@@ -202,7 +225,8 @@ struct DYNavTintScreen: View {
 
     private var preview: some View {
         let t = DYNavTint(rawValue: raw) ?? .black
-        let glyph: Color = t.prefersDarkGlyph(custom: custom) ? .black : .white
+        let glyph: Color = HGCapsuleStyle(rawValue: styleRaw) == .native ? .white
+            : (t.prefersDarkGlyph(custom: custom) ? .black : .white)
         return ZStack {
             LinearGradient(colors: [Color(uiColor: .systemTeal), Color(uiColor: .systemIndigo)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -335,6 +359,7 @@ struct HGNavCapsule: View {
     var seeking = false
     @AppStorage(DYNavTint.key) private var navTintRaw = DYNavTint.black.rawValue
     @AppStorage(DYNavTint.customKey) private var navTintCustom = DYNavTint.defaultCustom
+    @AppStorage(HGCapsuleStyle.key) private var capsuleStyleRaw = HGCapsuleStyle.current.rawValue
     @GestureState private var touch: Touch?
     private struct Touch: Equatable { var start: Int; var current: Int }
 
@@ -344,9 +369,12 @@ struct HGNavCapsule: View {
                               action: { if let onMore { onMore() } else { set(!moreOpen) } })]
     }
     private var navGlyph: Color {
-        (DYNavTint(rawValue: navTintRaw) ?? .black).prefersDarkGlyph(custom: navTintCustom) ? .black : .white
+        if HGCapsuleStyle(rawValue: capsuleStyleRaw) == .native { return .white }
+        return (DYNavTint(rawValue: navTintRaw) ?? .black).prefersDarkGlyph(custom: navTintCustom) ? .black : .white
     }
-    private var glyphShadow: Bool { (DYNavTint(rawValue: navTintRaw) ?? .black) == .rainbow }
+    private var glyphShadow: Bool {
+        HGCapsuleStyle(rawValue: capsuleStyleRaw) != .native && (DYNavTint(rawValue: navTintRaw) ?? .black) == .rainbow
+    }
 
     var body: some View {
         capsule
