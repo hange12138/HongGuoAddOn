@@ -762,11 +762,7 @@ struct HGBrandFooter: View {
             Text("果多界面与功能的 LiveContainer 插件版，作者 N。开源免费，非官方。")
                 .font(.caption).foregroundStyle(HGTheme.textSecondary)
                 .multilineTextAlignment(.center)
-            Button { openURL(HGUpdateChecker.repoURL) } label: {
-                Text("github.com/\(HGUpdateChecker.repo)").font(.caption.monospaced())
-            }
-            .tint(HGTheme.accent)
-            .accessibilityIdentifier("hg.footer.repo")
+            // 仓库链接先隐藏不显示（用户要求）
             Text("片源来自红果 / 西饭 / 河马公开接口，接口变化时可能失效。仅供个人学习使用。")
                 .font(.caption2).foregroundStyle(HGTheme.textTertiary)
                 .multilineTextAlignment(.center)

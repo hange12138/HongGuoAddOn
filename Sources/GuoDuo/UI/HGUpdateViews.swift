@@ -35,15 +35,7 @@ struct HGAboutScreen: View {
                 .listRowBackground(Color.clear)
             }
 
-            Section {
-                Button { openURL(HGUpdateChecker.repoURL) } label: {
-                    HGSettingRow(icon: "chevron.left.forwardslash.chevron.right", tint: HGTheme.settingGray, title: "果多开源仓库",
-                                 subtitle: HGUpdateChecker.repo) { link }
-                }
-                .accessibilityIdentifier("hg.about.repo")
-            } header: { Text("版本") }
-            .listRowBackground(HGTheme.groupedRow)
-
+            // 仓库链接先隐藏不显示（用户要求），恢复时把这段 Section 加回来
             Section {
                 ForEach(credits) { c in
                     Button { if let u = URL(string: "https://github.com/\(c.repo)") { openURL(u) } } label: {

@@ -233,6 +233,9 @@ struct HGPlayerScreen: View {
     @State private var resizeGuard = Date.distantPast
     /// 选集分页正在滑 / 刚停 0.3 秒内：相邻集可见；停稳后只显示当前集（DouDuo DYFeedPager 同款，防页高和视口差几点时漏出下一集）
     @State private var pagerMoving = false
+    /// 我的页历史直达：占位集补齐详情时序号对齐不走翻页动画，
+    /// 直接定位到看到的那集（不然打开会自己上滑一下）
+    @State private var alignPendingNoAnimation = false
     @State private var pagerIdleTask: Task<Void, Never>?
     @AppStorage("hg.deskLight") private var deskLight = true
     /// 桌面姿态弹幕位置：false = 影片区（上半屏），true = 触控区（下半屏）
@@ -256,6 +259,7 @@ struct HGPlayerScreen: View {
     init(request: HGPlayerRequest) {
         _session = State(initialValue: HGPlaybackSession.session(for: request))
         _page = State(initialValue: request.index)
+        _alignPendingNoAnimation = State(initialValue: request.pendingHistory != nil)
         feed = nil
     }
 
@@ -688,7 +692,18 @@ struct HGPlayerScreen: View {
                 proxy.scrollTo(session.index, anchor: .top); page = session.index
                 HGTrace.log("pager 回前台对齐 ep\(session.index + 1)")
             }
-            .onChange(of: session.index) { _, i in if page != i { withAnimation(.easeInOut(duration: 0.3)) { page = i } } }
+            .onChange(of: session.index) { _, i in
+                guard page != i else { return }
+                if alignPendingNoAnimation {
+                    // 历史直达详情补齐：无动画直接对齐到看到的那集，不自动上滑
+                    alignPendingNoAnimation = false
+                    var t = Transaction(); t.disablesAnimations = true
+                    withTransaction(t) { page = i }
+                    proxy.scrollTo(i, anchor: .top)
+                } else {
+                    withAnimation(.easeInOut(duration: 0.3)) { page = i }
+                }
+            }
             // scrollPosition 的初值对 LazyVStack 不生效：首帧后显式滚到起始集
             .onAppear { proxy.scrollTo(session.index, anchor: .top); page = session.index }
             .task(id: session.series.cover) {
@@ -1335,12 +1350,19 @@ struct HGPlayerScreen: View {
     /// （有 tab 约 49、无 tab 容器为 0），不写死；完整播放页 tab 隐藏，恒为 0
     private var feedTabExtra: CGFloat { feed != nil ? hostTabExtraBottom : 0 }
 
-    /// 左下信息：剧名（加粗）+ 集数 / 播放量（次要色），DouDuo 信息区同款字号与阴影
+    /// 总集数：集列表已加载用实际数，未加载（刷剧页/历史占位）用剧目自带数；
+    /// 都不知道返回 nil，底部文案兜底不显示错数
+    private var totalEpisodes: Int? {
+        let known = max(session.episodes.count, session.series.episode_count ?? 0)
+        return known > 1 ? known : nil
+    }
+
+    /// 左下信息：剧名（加粗）+ 全多少集 / 播放量（次要色），DouDuo 信息区同款字号与阴影
     private func info(_ ep: HGEpisode) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(session.series.series_title).font(.subheadline.weight(.semibold)).lineLimit(1)
             HStack(spacing: 8) {
-                Text(feed == nil ? "第 \(ep.number) 集 · 共 \(session.episodes.count) 集" : "推荐 · 第 \(ep.number) 集")
+                Text(totalEpisodes.map { feed == nil ? "全 \($0) 集" : "推荐 · 全 \($0) 集" } ?? (feed == nil ? "选集" : "推荐"))
                 if let plays = session.stats?.plays { Text("\(DDMedia.count(plays))次播放") }
             }
             .font(.subheadline).foregroundStyle(DDMedia.onMediaSecondary)
@@ -1399,7 +1421,7 @@ struct HGPlayerScreen: View {
             DYTikTokBarButton(icon: "star.fill",
                               text: HGRailMemo.text("favorite", session.stats?.follows.map { DDMedia.count($0 + (fav ? 1 : 0)) }, fallback: "收藏"),
                               tint: fav ? DDMedia.warning : .white, id: "hg.rail.favorite", name: "收藏") { library.toggleFavorite(session.series) }
-            DYTikTokBarButton(icon: "square.stack.fill", text: "第\(session.episode.number)集",
+            DYTikTokBarButton(icon: "square.stack.fill", text: totalEpisodes.map { "全\($0)集" } ?? "选集",
                               tint: .white, id: "hg.rail.episodes", name: "选集") { openAllEpisodes() }
         }
         .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
