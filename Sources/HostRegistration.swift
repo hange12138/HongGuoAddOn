@@ -87,7 +87,14 @@ enum HostRegistration {
             MainActor.assumeIsolated { HGPluginBootstrap.runOnce() }
             let controller = JuDuoSettingsHostingController(rootView: JuDuoSettingsView())
             controller.title = "设置"
-            return controller
+            // 返回自带 UINavigationController：支持插件导航栈的容器
+            // （自制容器）据此启用系统右滑返回，根页由宿主栈接管
+            // 滑回插件管理；官方 LC 不支持时内层栈照常可滑。
+            // 本层栏藏掉，标题/返回仍走宿主栏一条（见下）。
+            let nav = UINavigationController(rootViewController: controller)
+            nav.setNavigationBarHidden(true, animated: false)
+            nav.title = "设置"
+            return nav
         }
         typealias RegisterFunction = @convention(c) (AnyClass, Selector, AnyObject) -> Void
         let implementation = helper.method(for: selector)
@@ -100,11 +107,12 @@ enum HostRegistration {
 /// 插件管理里的设置页：果多 HGMineSettings 原样，登录态现查，
 /// 退出登录走果多原逻辑（切回游客库 + HGAPI.logout）。
 ///
-/// 导航只留宿主 LC 一条栏：设置自带 NavigationStack（二级页靠它推），
-/// 内层栈的导航栏整条藏掉，宿主栏左按钮被接管成分层返回——
-/// 二级页点它先退回一级设置，一级页点它才退回插件管理
-/// （LC 原生返回会从二级页直接跳出到插件管理，不能留）。
-/// 标题同步到宿主栏，与返回按钮同一行。见 JuDuoSettingsHostingController。
+/// 导航是真实内部栈：builder 返回 UINavigationController 包着本页，
+/// 内层 NavigationStack 一级/二级真实推栈，二级系统右滑回一级；
+/// 一级右滑回插件管理靠支持插件导航栈的容器接管（自制容器），
+/// 官方 LC 不支持时一级用左上角返回按钮，属预期。可见导航栏只留
+/// 内层一条（标题与返回同一行、单返回按钮），宿主栏在设置期间藏掉、
+/// 离开恢复，避免双栏双返回。
 struct JuDuoSettingsView: View {
     @State private var signedIn = false
     @AppStorage(HGAppearance.key) private var appearance = HGAppearance.dark.rawValue
@@ -119,6 +127,17 @@ struct JuDuoSettingsView: View {
                 }
             })
             .navigationBarTitleDisplayMode(.inline)
+            // 一级页左上角返回：退回插件管理（二级页用系统返回键，不叠加）
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        JuDuoSettingsHostingController.popToHost()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .accessibilityLabel("返回")
+                }
+            }
         }
         .tint(HGTheme.accent)
         .preferredColorScheme(HGAppearance(rawValue: appearance) == .system ? nil
@@ -128,68 +147,78 @@ struct JuDuoSettingsView: View {
     }
 }
 
-/// 设置页容器：藏内层设置栈的导航栏，接管宿主 LC 导航栏的
-/// 左按钮和标题。宿主栏里实际在栈上的是包着本 VC 的 SwiftUI
-/// 宿主 VC，改它的 navigationItem；每次布局时同步（宿主 SwiftUI
-/// 更新可能把按钮/标题刷回去，推二级页时深度和标题也在这里跟上）。
+/// 设置页容器：只做三件事——设置期间藏宿主导航栏（只留内层一条栏）、
+/// 分层放行右滑手势（二级内层栈滑回一级，一级宿主栈滑回插件管理，
+/// 防二级时宿主手势整页跳出）、离开时恢复宿主栏与手势。
+/// 不再接管宿主栏标题/按钮，不再禁用内层侧滑。
 final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsView> {
-    private lazy var backButton = UIBarButtonItem(
-        image: UIImage(systemName: "chevron.left"),
-        style: .plain, target: self, action: #selector(backTapped))
-    /// 宿主栈上包着本 VC 的那个 VC（appear 时记下，离开时靠它判断是否真退出）
-    private weak var hostVC: UIViewController?
-    /// 正在退出设置页：同步逻辑停手，别把刚恢复的宿主栏又改回去
-    private var leaving = false
-    /// 内层栈变化观察（推/退二级页时宿主栏深度、标题、手势立刻跟上）
+    private static weak var current: JuDuoSettingsHostingController?
     private var innerObservation: NSKeyValueObservation?
     private weak var observedInner: UINavigationController?
+    private var leaving = false
+
+    /// builder 返回的自带导航控制器
+    private var pluginNav: UINavigationController? { navigationController }
+    /// 宿主栈（插件管理所在）：自带栈被宿主推入时是它的上一层
+    private var hostNav: UINavigationController? {
+        pluginNav?.navigationController ?? pluginNav
+    }
+
+    static func popToHost() { current?.popToHost() }
+
+    private func popToHost() {
+        if let host = hostNav, host.viewControllers.count > 1 {
+            host.popViewController(animated: true)
+        } else {
+            dismiss(animated: true)
+        }
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         leaving = false
-        hostVC = navigationController?.topViewController
-        syncHostBar()
+        Self.current = self
+        syncNavigation()
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        hostVC = navigationController?.topViewController
+        Self.current = self
         observeInner()
-        syncHostBar()
+        syncNavigation()
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        syncHostBar()
+        syncNavigation()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        // 真退出（宿主栈里已没有包着我们的 VC）才恢复宿主栏；
-        // 弹 sheet / 被覆盖时不恢复。旧版只看 isMovingFromParent，
-        // SwiftUI 导航 pop 时它常为 false，导致宿主侧滑手势一直被关着、
-        // 进过二级页后返回按钮/手势失效——这是这次的根因。
-        let outer = navigationController
-        let stillInStack = hostVC.map { outer?.viewControllers.contains($0) ?? false } ?? false
+        // 真退出设置（宿主栈里已没有自带栈）才恢复宿主栏；
+        // 弹 sheet / 被覆盖时不恢复，免得栏闪烁。
+        let host = hostNav
+        let stillInStack = (host === pluginNav)
+            || (pluginNav.map { host?.viewControllers.contains($0) ?? false } ?? false)
         if !stillInStack || isMovingFromParent || isBeingDismissed {
             leaving = true
-            restoreHostBar()
+            restoreHost()
         }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        if leaving { restoreHostBar() }
+        if leaving {
+            restoreHost()
+            if Self.current === self { Self.current = nil }
+        }
     }
 
-    private func restoreHostBar() {
-        if let host = hostVC {
-            host.navigationItem.hidesBackButton = false
-            if host.navigationItem.leftBarButtonItem === backButton {
-                host.navigationItem.leftBarButtonItem = nil
-            }
+    private func restoreHost() {
+        if let host = hostNav, host !== pluginNav {
+            host.setNavigationBarHidden(false, animated: false)
         }
-        // 宿主侧滑手势必须还回去，否则插件管理其它页面也滑不动
-        navigationController?.interactivePopGestureRecognizer?.isEnabled = true
+        hostNav?.interactivePopGestureRecognizer?.isEnabled = true
     }
 
     /// 设置内层 NavigationStack 对应的导航控制器
@@ -208,65 +237,39 @@ final class JuDuoSettingsHostingController: UIHostingController<JuDuoSettingsVie
         guard let inner = innerNavigationController, observedInner !== inner else { return }
         observedInner = inner
         innerObservation = inner.observe(\.viewControllers, options: [.new]) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.syncHostBar() }
-            // 转场结束后标题/深度再对一次（转场中 topViewController 可能还是旧页）
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self?.syncHostBar() }
+            DispatchQueue.main.async { self?.syncNavigation() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self?.syncNavigation() }
         }
     }
 
-    private func syncHostBar() {
-        guard !leaving, let outer = navigationController else { return }
-        // 宿主栏上实际在栈上的是包着本 VC 的 SwiftUI 宿主 VC
-        let host = hostVC ?? outer.topViewController
-        guard let host, outer.viewControllers.contains(host) else { return }
-        hostVC = host
-        if outer.isNavigationBarHidden { outer.setNavigationBarHidden(false, animated: false) }
+    private func syncNavigation() {
+        guard !leaving else { return }
+        // 自带栈的栏藏掉（容器据它启用右滑，栏面走内层栈一条）
+        if let pluginNav, !pluginNav.isNavigationBarHidden {
+            pluginNav.setNavigationBarHidden(true, animated: false)
+        }
+        // 宿主栏藏掉，避免与内层栏双栏双标题；离开时 restoreHost 还原
+        if let host = hostNav, host !== pluginNav, !host.isNavigationBarHidden {
+            host.setNavigationBarHidden(true, animated: false)
+        }
         observeInner()
-        let inner = innerNavigationController
-        if let inner, !inner.isNavigationBarHidden {
-            inner.setNavigationBarHidden(true, animated: false)
+        guard let inner = innerNavigationController else { return }
+        if inner.isNavigationBarHidden {
+            inner.setNavigationBarHidden(false, animated: false)
         }
-        let depth = inner?.viewControllers.count ?? 1
-        // 标题跟内层当前页走（一级「设置」，二级各子页标题），与返回同一行。
-        // 必须写 navigationItem.title：宿主 SwiftUI 会给包着插件的 VC 写一个
-        // 空的 navigationItem.title，只写 host.title 会被它盖住、栏上没标题。
-        let innerTitle = [inner?.topViewController?.navigationItem.title,
-                          inner?.topViewController?.title]
-            .compactMap { $0 }.first { !$0.isEmpty }
-        let title = innerTitle ?? (depth <= 1 ? "设置" : host.navigationItem.title ?? "设置")
-        if host.title != title { host.title = title }
-        if host.navigationItem.title != title { host.navigationItem.title = title }
-        if host.navigationItem.titleView != nil { host.navigationItem.titleView = nil }
-        if host.navigationItem.largeTitleDisplayMode != .never {
-            host.navigationItem.largeTitleDisplayMode = .never
+        // 分层右滑：内层手势常开（二级滑回一级）；
+        // 宿主手势只在一级放行（滑回插件管理），二级时关掉防整页跳出。
+        if inner.interactivePopGestureRecognizer?.isEnabled != true {
+            inner.interactivePopGestureRecognizer?.isEnabled = true
         }
-        if !host.navigationItem.hidesBackButton { host.navigationItem.hidesBackButton = true }
-        if host.navigationItem.leftBarButtonItem !== backButton {
-            host.navigationItem.leftBarButtonItem = backButton
-        }
-        // 设置里不用左滑返回（插件形态下系统手势只能整页跳回插件管理，
-        // 分层拦截体验不好，用户定：只用返回按钮）。宿主和内层手势都关；
-        // 离开设置 restoreHostBar 把宿主手势还回去，其它页面照常。
-        if outer.interactivePopGestureRecognizer?.isEnabled != false {
-            outer.interactivePopGestureRecognizer?.isEnabled = false
-        }
-        if let innerPop = inner?.interactivePopGestureRecognizer, innerPop.isEnabled {
-            innerPop.isEnabled = false
+        let depth = inner.viewControllers.count
+        if let host = hostNav, host !== pluginNav {
+            let shouldEnable = depth <= 1
+            if host.interactivePopGestureRecognizer?.isEnabled != shouldEnable {
+                host.interactivePopGestureRecognizer?.isEnabled = shouldEnable
+            }
         }
     }
-
-    /// 分层返回：二级页先退一级设置，一级页才退插件管理
-    @objc private func backTapped() {
-        if let inner = innerNavigationController, inner.viewControllers.count > 1 {
-            inner.popViewController(animated: true)
-        } else if let nav = navigationController, nav.viewControllers.count > 1 {
-            nav.popViewController(animated: true)
-        } else {
-            dismiss(animated: true)
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.syncHostBar() }
-    }
-
 }
 
 /// 根页面容器：方向政策由本 VC 声明，宿主容器转发过来。
